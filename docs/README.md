@@ -4,9 +4,9 @@
 <details>
 <summary>GUI Client Screenshots</summary>
 
-[Find Employees by Occupation](./images/Screenshot_Find_Employees_by_Occupation.jpg)
-[Find Employees near City](./images/Screenshot_Find_Employees_near_City.jpg)
-[Find Employees by Gender](./images/Screenshot_Find_Employees_by_Gender.jpg)
+![Find Employees by Occupation](./images/Screenshot_Find_Employees_by_Occupation.jpg)
+![Find Employees near City](./images/Screenshot_Find_Employees_near_City.jpg)
+![Find Employees by Gender](./images/Screenshot_Find_Employees_by_Gender.jpg)
 </details>
 
 ### Documentation Links
