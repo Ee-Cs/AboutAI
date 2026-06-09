@@ -1,4 +1,4 @@
-package kp.clients.redis.occupations;
+package kp.clients.redis.models;
 
 /**
  * Employee

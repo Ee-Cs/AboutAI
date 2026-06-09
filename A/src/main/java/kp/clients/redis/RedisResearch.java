@@ -67,10 +67,10 @@ public class RedisResearch {
             final SearchResult searchResult = searchNearestNeighborsSortByDistance(sentence, predictor);
             logger.info("""
                     Queried sentence[{}]
-                    Results ordered ascending by the distance:""", sentence);
+                    Results ordered ascending by the vectorDistance:""", sentence);
             searchResult.getDocuments().forEach(document ->
-                    logger.info("\t id[{}], distance[{}], content[{}]",
-                            document.getId(), document.get("distance"), document.get("content")));
+                    logger.info("\t id[{}], vectorDistance[{}], content[{}]",
+                            document.getId(), document.get("vectorDistance"), document.get("content")));
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
@@ -79,7 +79,7 @@ public class RedisResearch {
 
     /**
      * Create a vector search index for hash documents
-     * with HNSW algorithm and L2 distance metric.
+     * with HNSW algorithm and L2 vectorDistance metric.
      * <p>
      * Text embeddings are AI-generated vector representations of the semantic information.
      * </p>
@@ -134,12 +134,12 @@ public class RedisResearch {
     }
 
     /**
-     * Searches the nearest neighbors and sorts the results by distance.
+     * Searches the nearest neighbors and sorts the results by vectorDistance.
      * <p>
      * The query is a K nearest neighbors (KNN) search that sorts
-     * the results in order of vector distance from the query vector.
+     * the results in order of vector vectorDistance from the query vector.
      * </p><p>
-     * The vector distance between two embeddings indicates how similar they are semantically.
+     * The vector vectorDistance between two embeddings indicates how similar they are semantically.
      * </p>
      *
      * @param sentence  the sentence
@@ -156,11 +156,11 @@ public class RedisResearch {
             embedding = new byte[384 * Float.BYTES];
         }
         int K = 3;
-        final Query query = new Query("*=>[KNN $K @embedding $BLOB AS distance]").
-                returnFields("content", "distance").
-                addParam("K", K).
-                addParam("BLOB", embedding)
-                .setSortBy("distance", true)
+        final Query query = new Query("*=>[KNN $K @embedding $BLOB AS vectorDistance]")
+                .returnFields("content", "vectorDistance")
+                .addParam("K", K)
+                .addParam("BLOB", embedding)
+                .setSortBy("vectorDistance", true)
                 .dialect(2);
         return CLIENT.ftSearch("vector_idx", query);
     }

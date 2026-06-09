@@ -1,7 +1,7 @@
 package kp.gui;
 
-import kp.clients.redis.occupations.Employee;
-import kp.clients.redis.occupations.OccupationService;
+import kp.clients.redis.models.Employee;
+import kp.clients.redis.services.EmployeeDirectVectorService;
 import kp.gui.redis.EmployeesByGender;
 import kp.gui.redis.EmployeesByOccupation;
 import kp.gui.redis.EmployeesNearCity;
@@ -14,7 +14,7 @@ import java.util.*;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static kp.clients.redis.occupations.EmployeeHelper.CITY_COUNTRY_FUN;
+import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
 import static kp.gui.GuiClientConstants.*;
 
 /**
@@ -33,7 +33,7 @@ public class GuiClientLauncher {
      */
     static void main() {
 
-        OccupationService.addEmployeesDataset();
+        EmployeeDirectVectorService.addEmployeesDataset();
         SwingUtilities.invokeLater(GuiClientLauncher::createAndShowGUI);
     }
 
@@ -116,7 +116,7 @@ public class GuiClientLauncher {
         switch (index) {
             case 0:
                 final Map<String, List<Employee>> employeeMap1 =
-                        OccupationService.findEmployeesFromOccupationalGroup();
+                        EmployeeDirectVectorService.findEmployeesFromOccupationalGroup();
                 rootNode = EmployeesByOccupation.createTreeNodes(employeeMap1);
                 final Set<String> occupationSet = employeeMap1.values().stream()
                         .flatMap(Collection::stream).map(Employee::occupation).collect(Collectors.toSet());
@@ -124,7 +124,7 @@ public class GuiClientLauncher {
                 break;
             case 1:
                 final Map<String, List<Employee>> employeeMap2 =
-                        OccupationService.findEmployeesNearCity();
+                        EmployeeDirectVectorService.findEmployeesNearCity();
                 rootNode = EmployeesNearCity.createTreeNodes(employeeMap2);
                 final Set<String> cityAndCountrySet = employeeMap2.values().stream()
                         .flatMap(Collection::stream).map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
@@ -132,7 +132,7 @@ public class GuiClientLauncher {
                 break;
             default:
                 final Map<String, Map<String, List<Employee>>> employeeMap3 =
-                        OccupationService.aggregateEmployeesByGender();
+                        EmployeeDirectVectorService.aggregateEmployeesByGender();
                 rootNode = EmployeesByGender.createTreeNodes(employeeMap3);
                 renderer = EmployeesByGender.createRenderer();
                 break;

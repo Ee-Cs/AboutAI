@@ -1,11 +1,9 @@
-package kp.clients.redis.occupations;
+package kp.clients.redis.services;
 
-import ai.djl.huggingface.translator.TextEmbeddingTranslatorFactory;
 import ai.djl.inference.Predictor;
-import ai.djl.repository.zoo.Criteria;
 import ai.djl.repository.zoo.ZooModel;
-import ai.djl.training.util.ProgressBar;
 import kp.clients.redis.PoolInitializer;
+import kp.clients.redis.models.Employee;
 import org.json.JSONArray;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,37 +15,20 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.lang.invoke.MethodHandles;
 import java.util.*;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static kp.clients.redis.occupations.EmployeeHelper.*;
+import static kp.clients.redis.services.ServicesConstants.*;
 
 /**
- * The service for occupation search.
+ * Employee service demonstrating the vector set queries.
+ * Search acts directly on decoupled vector set structures.
  */
-public class OccupationService {
+public class EmployeeDirectVectorService {
     private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
     private static final RedisClient CLIENT = PoolInitializer.createClient();
-    private static final Criteria<String, float[]> SEARCH_CRITERIA = Criteria.builder().setTypes(String.class, float[].class)
-            .optModelUrls("djl://ai.djl.huggingface.pytorch/sentence-transformers/all-MiniLM-L6-v2")
-            .optEngine("PyTorch").optTranslatorFactory(new TextEmbeddingTranslatorFactory())
-            .optProgress(new ProgressBar()).build();
     private static final JsonMapper JSON_MAPPER = new JsonMapper();
-
-    private static final String EMPLOYEES_DATASET_KEY = "Employees";
-    private static final String EMPLOYEES_OCCUPATION_VECTOR_SET_KEY = "EmployeesOccupation";
-    private static final String EMPLOYEES_LOCATION_VECTOR_SET_KEY = "EmployeesLocation";
-    private static final List<String> OCCUPATIONAL_GROUP_LIST = List.of(
-            "scientist", "merchant", "musician", "physician", "lawyer");
-    private static final List<String> CITY_AND_COUNTRY_LIST = List.of(
-            "Oxford, Great Britain", "Bourges, France", "Kassel, Germany",
-            "Zaragoza, Spain", "Bologna, Italy");
-    private static final Function<Employee, String> EMPLOYEE_ATTR_FUN = employee ->
-            String.format("{\"occupation\": \"%s\", \"country\": \"%s\", \"city\": \"%s\"}",
-                    employee.occupation(), employee.country(), employee.city());
-    private static final int RESULTS_LIMIT = 5;
 
     /**
      * Adds employees dataset.
@@ -55,7 +36,7 @@ public class OccupationService {
     public static void addEmployeesDataset() {
 
         CLIENT.jsonSet(EMPLOYEES_DATASET_KEY, new Path2("$"),
-                new JSONArray(EmployeeHelper.createEmployeesDataset()));
+                new JSONArray(ServicesHelper.createEmployeesDataset()));
         logger.info("addEmployeesDataset():");
     }
 
@@ -71,10 +52,11 @@ public class OccupationService {
     public static Map<String, List<Employee>> findEmployeesFromOccupationalGroup() {
 
         final Map<String, List<Employee>> employeeMap = new LinkedHashMap<>();
-        try (ZooModel<String, float[]> zooModel = SEARCH_CRITERIA.loadModel();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             addEmployeeOccupations(predictor);
+
             OCCUPATIONAL_GROUP_LIST.forEach(occupationalGroup -> {
                 float[] embedding;
                 try {
@@ -84,7 +66,7 @@ public class OccupationService {
                 }
                 final List<String> results = CLIENT.vsim(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding,
                         new VSimParams().count(RESULTS_LIMIT));
-                final List<Employee> employees = results.stream().map(OccupationService::findEmployeeInDataset)
+                final List<Employee> employees = results.stream().map(EmployeeDirectVectorService::findEmployeeInDataset)
                         .filter(Objects::nonNull).collect(Collectors.toList());
                 employeeMap.put(occupationalGroup, employees);
                 logger.info("occupational group[{}], results:\n\t{}", occupationalGroup, results);
@@ -103,7 +85,7 @@ public class OccupationService {
      */
     private static void addEmployeeOccupations(Predictor<String, float[]> predictor) {
 
-        EmployeeHelper.createEmployeesDataset().forEach(employee -> {
+        ServicesHelper.createEmployeesDataset().forEach(employee -> {
             float[] embedding;
             try {
                 embedding = predictor.predict(employee.occupation());
@@ -126,8 +108,7 @@ public class OccupationService {
     public static Map<String, List<Employee>> findEmployeesNearCity() {
 
         final Map<String, List<Employee>> employeeMap = new LinkedHashMap<>();
-
-        try (ZooModel<String, float[]> zooModel = SEARCH_CRITERIA.loadModel();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             addEmployeeLocations(predictor);
@@ -142,7 +123,7 @@ public class OccupationService {
                 // Query Redis Vector Set for the semantically closest location profiles
                 final List<String> results = CLIENT.vsim(
                         EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding, new VSimParams().count(RESULTS_LIMIT));
-                final List<Employee> employees = results.stream().map(OccupationService::findEmployeeInDataset)
+                final List<Employee> employees = results.stream().map(EmployeeDirectVectorService::findEmployeeInDataset)
                         .filter(Objects::nonNull).collect(Collectors.toList());
                 employeeMap.put(cityAndCountry, employees);
                 logger.info("city-and-country[{}], results:\n\t{}", cityAndCountry, results);
@@ -161,7 +142,7 @@ public class OccupationService {
      */
     private static void addEmployeeLocations(Predictor<String, float[]> predictor) {
 
-        EmployeeHelper.createEmployeesDataset().forEach(employee -> {
+        ServicesHelper.createEmployeesDataset().forEach(employee -> {
             float[] embedding;
             try {
                 embedding = predictor.predict(CITY_COUNTRY_FUN.apply(employee));
@@ -180,7 +161,7 @@ public class OccupationService {
      */
     public static Map<String, Map<String, List<Employee>>> aggregateEmployeesByGender() {
 
-        final Set<String> countrySet = EmployeeHelper.createEmployeesDataset().stream()
+        final Set<String> countrySet = ServicesHelper.createEmployeesDataset().stream()
                 .map(Employee::country).collect(Collectors.toSet());
         final Map<String, Map<String, List<Employee>>> employeeMap = Stream.of(MALE_LABEL, FEMALE_LABEL)
                 .collect(
@@ -192,12 +173,12 @@ public class OccupationService {
                                                 (employees, _) -> employees,
                                                 TreeMap::new))
                         ));
-        try (ZooModel<String, float[]> zooModel = SEARCH_CRITERIA.loadModel();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             float[] maleAnchorVector = predictor.predict("male first name");
             float[] femaleAnchorVector = predictor.predict("female first name");
-            for (Employee employee : EmployeeHelper.createEmployeesDataset()) {
+            for (Employee employee : ServicesHelper.createEmployeesDataset()) {
                 float[] nameEmbedding = predictor.predict(employee.firstName());
                 double maleScore = calculateDotProduct(nameEmbedding, maleAnchorVector);
                 double femaleScore = calculateDotProduct(nameEmbedding, femaleAnchorVector);
@@ -253,14 +234,7 @@ public class OccupationService {
         }
         final Object json = CLIENT.jsonGet(EMPLOYEES_DATASET_KEY, pathOpt.get());
         return Optional.ofNullable(json).map(Object::toString).map(JSON_MAPPER::readTree)
-                .map(node -> node.get(0))
-                .map(node -> new Employee(
-                        NODE_TO_STRING.apply(node, "firstName"),
-                        NODE_TO_STRING.apply(node, "lastName"),
-                        NODE_TO_STRING.apply(node, "occupation"),
-                        NODE_TO_STRING.apply(node, "country"),
-                        NODE_TO_STRING.apply(node, "city")))
-                .orElse(null);
+                .map(node -> node.get(0)).map(NODE_TO_EMPLOYEE).orElse(null);
     }
 
 }

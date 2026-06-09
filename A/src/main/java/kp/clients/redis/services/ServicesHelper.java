@@ -1,26 +1,31 @@
-package kp.clients.redis.occupations;
+package kp.clients.redis.services;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import tools.jackson.databind.JsonNode;
+import ai.djl.huggingface.translator.TextEmbeddingTranslatorFactory;
+import ai.djl.repository.zoo.Criteria;
+import ai.djl.training.util.ProgressBar;
+import kp.clients.redis.models.Employee;
 
-import java.lang.invoke.MethodHandles;
 import java.util.List;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 
 /**
- * The helper class for employee.
+ * The helper class for the services.
  */
-public class EmployeeHelper {
-    public static final Function<Employee, String> CITY_COUNTRY_FUN =
-            employee -> employee.city() + ", " + employee.country();
-    public static final Function<Employee, String> FULL_NAME_FUN =
-            employee -> employee.firstName() + " " + employee.lastName();
-    public static final BiFunction<JsonNode, String, String> NODE_TO_STRING = (node, name) ->
-            node.has(name) ? node.get(name).asString() : "";
-    public static final String MALE_LABEL = "Male";
-    public static final String FEMALE_LABEL = "Female";
+public class ServicesHelper {
+
+    /**
+     * Builds the search criteria.
+     *
+     * @return the search criteria
+     */
+    static Criteria<String, float[]> createSearchCriteria() {
+        return Criteria.builder()
+                .setTypes(String.class, float[].class)
+                .optModelUrls("djl://ai.djl.huggingface.pytorch/sentence-transformers/all-MiniLM-L6-v2")
+                .optEngine("PyTorch")
+                .optTranslatorFactory(new TextEmbeddingTranslatorFactory())
+                .optProgress(new ProgressBar())
+                .build();
+    }
 
     /**
      * Generates a realistic mock dataset containing 32 localized corporate employees.

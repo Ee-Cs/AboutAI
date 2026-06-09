@@ -1,6 +1,6 @@
 package kp.gui.redis;
 
-import kp.clients.redis.occupations.Employee;
+import kp.clients.redis.models.Employee;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -10,8 +10,8 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static kp.clients.redis.occupations.EmployeeHelper.CITY_COUNTRY_FUN;
-import static kp.clients.redis.occupations.EmployeeHelper.FULL_NAME_FUN;
+import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
+import static kp.clients.redis.services.ServicesConstants.FULL_NAME_FUN;
 import static kp.gui.GuiClientConstants.BISQUE;
 
 public class EmployeesNearCity {
