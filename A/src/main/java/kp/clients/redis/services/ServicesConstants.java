@@ -23,6 +23,8 @@ public class ServicesConstants {
     static final String EMPLOYEES_INDEX = "EmployeesIndex";
     static final String KEY_PREFIX = "emp:";
     static final int NUMBER_OF_NEAREST_NEIGHBORS = 5;
+    static final String OCCUPATION_EMBEDDING_NAME = "occupationEmbedding";
+    static final String LOCATION_EMBEDDING_NAME = "locationEmbedding";
     static final List<String> OCCUPATIONAL_GROUP_LIST = List.of(
             "scientist", "merchant", "musician", "physician", "lawyer");
     static final List<String> CITY_AND_COUNTRY_LIST = List.of(
@@ -33,9 +35,9 @@ public class ServicesConstants {
             employee -> employee.firstName() + " " + employee.lastName();
     public static final Function<Employee, String> CITY_COUNTRY_FUN =
             employee -> employee.city() + ", " + employee.country();
-    static final Function<Employee, String> EMPLOYEE_ATTR_FUN = employee ->
-            String.format("{\"occupation\": \"%s\", \"country\": \"%s\", \"city\": \"%s\"}",
-                    employee.occupation(), employee.country(), employee.city());
+    static final Function<Employee, String> EMPLOYEE_ATTR_FUN = employee -> String.format("""
+                    {"firstName": "%s", "lastName": "%s", "occupation": "%s", "country": "%s", "city": "%s"}""",
+            employee.firstName(), employee.lastName(), employee.occupation(), employee.country(), employee.city());
     static final Function<Employee, Map<String, String>> EMPLOYEE_HASH_FUN = employee -> Map.of(
             "firstName", employee.firstName(),
             "lastName", employee.lastName(),

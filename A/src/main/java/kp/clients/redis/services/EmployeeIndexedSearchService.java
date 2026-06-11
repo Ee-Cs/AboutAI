@@ -47,17 +47,18 @@ public class EmployeeIndexedSearchService {
         try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
-            populateEmployees(predictor, Employee::occupation, "occupationEmbedding");
+            populateEmployees(predictor, Employee::occupation, OCCUPATION_EMBEDDING_NAME);
             OCCUPATIONAL_GROUP_LIST.forEach(occupationGroup -> {
-                final Query query = createOccupationQuery(predictor, occupationGroup);
+                final Query query = createNearestNeighborQuery(predictor, occupationGroup, OCCUPATION_EMBEDDING_NAME);
                 final SearchResult searchResult = CLIENT.ftSearch(EMPLOYEES_INDEX, query);
                 capsuleMap.put(occupationGroup, searchResult.getDocuments().stream()
                         .map(DOCUMENT_TO_CAPSULE).toList());
             });
-            reportQueryResults(capsuleMap, "occupation group");
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
+        reportQueryResults(capsuleMap, "occupation group");
+        logger.info("findEmployeesFromOccupationalGroup():");
         return capsuleMap;
     }
 
@@ -73,17 +74,18 @@ public class EmployeeIndexedSearchService {
         try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
-            populateEmployees(predictor, ServicesConstants.CITY_COUNTRY_FUN, "locationEmbedding");
+            populateEmployees(predictor, ServicesConstants.CITY_COUNTRY_FUN, LOCATION_EMBEDDING_NAME);
             CITY_AND_COUNTRY_LIST.forEach(cityAndCountry -> {
-                final Query query = createLocationQuery(predictor, cityAndCountry);
+                final Query query = createNearestNeighborQuery(predictor, cityAndCountry, LOCATION_EMBEDDING_NAME);
                 final SearchResult searchResult = CLIENT.ftSearch(EMPLOYEES_INDEX, query);
                 capsuleMap.put(cityAndCountry, searchResult.getDocuments().stream()
                         .map(DOCUMENT_TO_CAPSULE).toList());
             });
-            reportQueryResults(capsuleMap, "city and country");
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
+        reportQueryResults(capsuleMap, "city and country");
+        logger.info("findEmployeesNearCity():");
         return capsuleMap;
     }
 
@@ -104,13 +106,13 @@ public class EmployeeIndexedSearchService {
                 TagField.of("country"),
                 TagField.of("city"),
                 VectorField.builder()
-                        .fieldName("occupationEmbedding")
+                        .fieldName(OCCUPATION_EMBEDDING_NAME)
                         .algorithm(VectorField.VectorAlgorithm.HNSW)
                         .attributes(Map.of(
                                 "TYPE", "FLOAT32", "DIM", 384, "DISTANCE_METRIC", "L2"))
                         .build(),
                 VectorField.builder()
-                        .fieldName("locationEmbedding")
+                        .fieldName(LOCATION_EMBEDDING_NAME)
                         .algorithm(VectorField.VectorAlgorithm.HNSW)
                         .attributes(Map.of(
                                 "TYPE", "FLOAT32", "DIM", 384, "DISTANCE_METRIC", "L2"))
@@ -149,43 +151,23 @@ public class EmployeeIndexedSearchService {
     }
 
     /**
-     * Creates the occupation query.
+     * Creates the nearest neighbor query.
      *
      * @param predictor       the predictor
-     * @param occupationGroup the occupation group
+     * @param input the predictor input
      * @return the query
      */
-    private static Query createOccupationQuery(Predictor<String, float[]> predictor, String occupationGroup) {
+    private static Query createNearestNeighborQuery(
+            Predictor<String, float[]> predictor, String input, String embeddingName) {
 
+        final String queryString = String.format("*=>[KNN $K @%s $BLOB AS vectorDistance]", embeddingName);
         byte[] embedding;
         try {
-            embedding = Tools.floatsToByteString(predictor.predict(occupationGroup));
+            embedding = Tools.floatsToByteString(predictor.predict(input));
         } catch (Exception e) {
             embedding = new byte[384 * Float.BYTES];
         }
-        return new Query("*=>[KNN $K @occupationEmbedding $BLOB AS vectorDistance]")
-                .addParam("K", NUMBER_OF_NEAREST_NEIGHBORS)
-                .addParam("BLOB", embedding)
-                .setSortBy("vectorDistance", true)
-                .dialect(2);
-    }
-
-    /**
-     * Creates the location query.
-     *
-     * @param predictor      the predictor
-     * @param cityAndCountry the city and country
-     * @return the query
-     */
-    private static Query createLocationQuery(Predictor<String, float[]> predictor, String cityAndCountry) {
-
-        byte[] embedding;
-        try {
-            embedding = Tools.floatsToByteString(predictor.predict(cityAndCountry));
-        } catch (Exception e) {
-            embedding = new byte[384 * Float.BYTES];
-        }
-        return new Query("*=>[KNN $K @locationEmbedding $BLOB AS vectorDistance]")
+        return new Query(queryString)
                 .addParam("K", NUMBER_OF_NEAREST_NEIGHBORS)
                 .addParam("BLOB", embedding)
                 .setSortBy("vectorDistance", true)

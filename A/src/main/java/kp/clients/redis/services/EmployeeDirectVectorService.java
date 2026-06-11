@@ -7,7 +7,9 @@ import kp.clients.redis.models.Employee;
 import org.json.JSONArray;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import redis.clients.jedis.Pipeline;
 import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.Response;
 import redis.clients.jedis.json.Path2;
 import redis.clients.jedis.params.VAddParams;
 import redis.clients.jedis.params.VSimParams;
@@ -64,16 +66,15 @@ public class EmployeeDirectVectorService {
                 } catch (Exception e) {
                     embedding = new float[384];
                 }
-                final List<String> results = CLIENT.vsim(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding,
-                        new VSimParams().count(RESULTS_LIMIT));
-                final List<Employee> employees = results.stream().map(EmployeeDirectVectorService::findEmployeeInDataset)
-                        .filter(Objects::nonNull).collect(Collectors.toList());
+                final List<Employee> employees =
+                        resolveEmployeesFromVectorSet(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding);
                 employeeMap.put(occupationalGroup, employees);
-                logger.info("occupational group[{}], results:\n\t{}", occupationalGroup, results);
+                logger.info("occupational group[{}], employees count[{}]", occupationalGroup, employees.size());
             });
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
+        reportQueryResults(employeeMap, "occupation group");
         logger.info("findEmployeesFromOccupationalGroup():");
         return employeeMap;
     }
@@ -120,17 +121,14 @@ public class EmployeeDirectVectorService {
                 } catch (Exception e) {
                     embedding = new float[384];
                 }
-                // Query Redis Vector Set for the semantically closest location profiles
-                final List<String> results = CLIENT.vsim(
-                        EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding, new VSimParams().count(RESULTS_LIMIT));
-                final List<Employee> employees = results.stream().map(EmployeeDirectVectorService::findEmployeeInDataset)
-                        .filter(Objects::nonNull).collect(Collectors.toList());
+                final List<Employee> employees =
+                        resolveEmployeesFromVectorSet(EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding);
                 employeeMap.put(cityAndCountry, employees);
-                logger.info("city-and-country[{}], results:\n\t{}", cityAndCountry, results);
             });
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
+        reportQueryResults(employeeMap, "city and country");
         logger.info("findEmployeesNearCity():");
         return employeeMap;
     }
@@ -157,13 +155,14 @@ public class EmployeeDirectVectorService {
     /**
      * Aggregates employees by gender.
      *
-     * @return the employee map
+     * @return the aggregated employee map
      */
     public static Map<String, Map<String, List<Employee>>> aggregateEmployeesByGender() {
 
         final Set<String> countrySet = ServicesHelper.createEmployeesDataset().stream()
                 .map(Employee::country).collect(Collectors.toSet());
-        final Map<String, Map<String, List<Employee>>> employeeMap = Stream.of(MALE_LABEL, FEMALE_LABEL)
+        // initialise map
+        final Map<String, Map<String, List<Employee>>> aggregatedEmployeeMap = Stream.of(MALE_LABEL, FEMALE_LABEL)
                 .collect(
                         Collectors.toMap(
                                 gender -> gender,
@@ -182,23 +181,19 @@ public class EmployeeDirectVectorService {
                 float[] nameEmbedding = predictor.predict(employee.firstName());
                 double maleScore = calculateDotProduct(nameEmbedding, maleAnchorVector);
                 double femaleScore = calculateDotProduct(nameEmbedding, femaleAnchorVector);
-                final Map<String, List<Employee>> countryMap =
-                        employeeMap.get(maleScore > femaleScore ? MALE_LABEL : FEMALE_LABEL);
-                List<Employee> list = countryMap.get(employee.country());
-                list.add(employee);
+                aggregatedEmployeeMap.get(maleScore > femaleScore ? MALE_LABEL : FEMALE_LABEL)
+                        .get(employee.country()).add(employee);
             }
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        logger.info("aggregateEmployeesByGender():");
-        employeeMap.forEach((gender, countryMap) -> {
+        aggregatedEmployeeMap.forEach((gender, countryMap) -> {
             logger.info("gender[{}], countries:", gender);
-            countryMap.forEach((country, employees) -> {
-                logger.info("  country[{}], employees:", country);
-                employees.forEach(employee -> logger.info("    {}", employee));
-            });
+            countryMap.forEach((country, employees) ->
+                    logger.info("  country[{}], employees count[{}]", country, employees.size()));
         });
-        return employeeMap;
+        logger.info("aggregateEmployeesByGender():");
+        return aggregatedEmployeeMap;
     }
 
     /**
@@ -218,23 +213,50 @@ public class EmployeeDirectVectorService {
     }
 
     /**
-     * Finds employee in dataset.
+     * Resolves Employee objects directly from Redis Vector Set attributes.
+     * <p>
+     * Uses vsim to find similar elements, then vgetattr to retrieve the stored JSON attribute payload per element.
+     * </p>
      *
-     * @param fullName the full name
-     * @return the employee
+     * @param vectorSetKey the Redis vector set key
+     * @param embedding    the query embedding
+     * @return the resolved employee list
      */
-    private static Employee findEmployeeInDataset(String fullName) {
+    private static List<Employee> resolveEmployeesFromVectorSet(
+            String vectorSetKey, float[] embedding) {
 
-        final Optional<Path2> pathOpt = Optional.ofNullable(fullName).map(arg -> arg.split(" "))
-                .filter(arr -> !arr[0].isBlank() && !arr[1].isBlank())
-                .map(arr -> String.format("$[?(@.firstName=='%s' && @.lastName=='%s')]", arr[0], arr[1]))
-                .map(Path2::new);
-        if (pathOpt.isEmpty()) {
-            return null;
+        final List<String> names = CLIENT.vsim(vectorSetKey, embedding, new VSimParams().count(RESULTS_LIMIT));
+        final List<Response<String>> responses;
+        try (Pipeline pipeline = CLIENT.pipelined()) {
+            responses = names.stream().map(name -> pipeline.vgetattr(vectorSetKey, name)).toList();
+            pipeline.sync();
         }
-        final Object json = CLIENT.jsonGet(EMPLOYEES_DATASET_KEY, pathOpt.get());
-        return Optional.ofNullable(json).map(Object::toString).map(JSON_MAPPER::readTree)
-                .map(node -> node.get(0)).map(NODE_TO_EMPLOYEE).orElse(null);
+        return responses.stream()
+                .map(Response::get)
+                .map(attr -> Optional.ofNullable(attr)
+                        .map(JSON_MAPPER::readTree)
+                        .map(NODE_TO_EMPLOYEE)
+                        .orElse(null))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Reports the query results.
+     *
+     * @param employeeMap the employee map
+     * @param label       the label
+     */
+    private static void reportQueryResults(Map<String, List<Employee>> employeeMap, String label) {
+
+        final StringBuilder strBld = new StringBuilder();
+        employeeMap.forEach((key, value) -> {
+            strBld.append(String.format("%s[%s]%n", label, key));
+            value.forEach(employee -> strBld.append(
+                    String.format("\t name[%18s], city[%26s], occupation[%21s]%n",
+                            FULL_NAME_FUN.apply(employee), CITY_COUNTRY_FUN.apply(employee), employee.occupation())));
+        });
+        logger.info(strBld.toString());
     }
 
 }
