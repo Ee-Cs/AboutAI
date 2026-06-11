@@ -57,7 +57,7 @@ public class EmployeeIndexedSearchService {
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        reportQueryResults(capsuleMap, "occupation group");
+        ServicesHelper.reportQueryResults(capsuleMap, "occupation group");
         logger.info("findEmployeesFromOccupationalGroup():");
         return capsuleMap;
     }
@@ -84,7 +84,7 @@ public class EmployeeIndexedSearchService {
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        reportQueryResults(capsuleMap, "city and country");
+        ServicesHelper.reportQueryResults(capsuleMap, "city and country");
         logger.info("findEmployeesNearCity():");
         return capsuleMap;
     }
@@ -172,28 +172,5 @@ public class EmployeeIndexedSearchService {
                 .addParam("BLOB", embedding)
                 .setSortBy("vectorDistance", true)
                 .dialect(2);
-    }
-
-    /**
-     * Reports the query results.
-     *
-     * @param capsuleMap the capsule map
-     * @param label      the label
-     */
-    private static void reportQueryResults(Map<String, List<Capsule>> capsuleMap, String label) {
-
-        final StringBuilder strBld = new StringBuilder();
-        capsuleMap.forEach((key, value) -> {
-            strBld.append(String.format("%s[%s]%n", label, key));
-            value.forEach(capsule -> strBld.append(
-                    String.format(
-                            "\t vector distance[%.3f], name[%18s], city[%26s], occupation[%21s]%n",
-                            capsule.vectorDistance(),
-                            FULL_NAME_FUN.apply(capsule.employee()),
-                            CITY_COUNTRY_FUN.apply(capsule.employee()),
-                            capsule.employee().occupation()))
-            );
-        });
-        logger.info(strBld.toString());
     }
 }

@@ -110,21 +110,22 @@ public class GuiClientLauncher {
         final DefaultMutableTreeNode rootNode;
         final DefaultTreeCellRenderer renderer;
 
+        Map<String, List<Capsule>> capsuleMap = null;
         switch (selector) {
             case "L1":
-                final Map<String, List<Employee>> employeeMap1 =
-                        EmployeeDirectVectorService.findEmployeesFromOccupationalGroup();
-                rootNode = EmployeesByOccupation.createTreeNodes(employeeMap1);
-                final Set<String> occupationSet1 = employeeMap1.values().stream()
-                        .flatMap(Collection::stream).map(Employee::occupation).collect(Collectors.toSet());
+                capsuleMap = EmployeeDirectVectorService.findEmployeesFromOccupationalGroup();
+                rootNode = EmployeesByOccupation.createTreeNodes(capsuleMap);
+                final Set<String> occupationSet1 = capsuleMap.values().stream()
+                        .flatMap(Collection::stream).map(Capsule::employee)
+                        .map(Employee::occupation).collect(Collectors.toSet());
                 renderer = EmployeesByOccupation.createRenderer(occupationSet1);
                 break;
             case "L2":
-                final Map<String, List<Employee>> employeeMap2 =
-                        EmployeeDirectVectorService.findEmployeesNearCity();
-                rootNode = EmployeesNearCity.createTreeNodes(employeeMap2);
-                final Set<String> cityAndCountrySet1 = employeeMap2.values().stream()
-                        .flatMap(Collection::stream).map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
+                capsuleMap = EmployeeDirectVectorService.findEmployeesNearCity();
+                rootNode = EmployeesNearCity.createTreeNodes(capsuleMap);
+                final Set<String> cityAndCountrySet1 = capsuleMap.values().stream()
+                        .flatMap(Collection::stream).map(Capsule::employee)
+                        .map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
                 renderer = EmployeesNearCity.createRenderer(cityAndCountrySet1);
                 break;
             case "L3":
@@ -134,22 +135,20 @@ public class GuiClientLauncher {
                 renderer = EmployeesByGender.createRenderer();
                 break;
             case "R1":
-                final Map<String, List<Capsule>> capsuleMap1 =
-                        EmployeeIndexedSearchService.findEmployeesFromOccupationalGroup();
-                rootNode = EmployeesAndDistanceByOccupation.createTreeNodes(capsuleMap1);
-                final Set<String> occupationSet2 = capsuleMap1.values().stream()
+                capsuleMap = EmployeeIndexedSearchService.findEmployeesFromOccupationalGroup();
+                rootNode = EmployeesByOccupation.createTreeNodes(capsuleMap);
+                final Set<String> occupationSet2 = capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
                         .map(Employee::occupation).collect(Collectors.toSet());
-                renderer = EmployeesAndDistanceByOccupation.createRenderer(occupationSet2);
+                renderer = EmployeesByOccupation.createRenderer(occupationSet2);
                 break;
             default:
-                final Map<String, List<Capsule>> capsuleMap2 =
-                        EmployeeIndexedSearchService.findEmployeesNearCity();
-                rootNode = EmployeesAndDistanceNearCity.createTreeNodes(capsuleMap2);
-                final Set<String> cityAndCountrySet2 = capsuleMap2.values().stream()
+                capsuleMap = EmployeeIndexedSearchService.findEmployeesNearCity();
+                rootNode = EmployeesNearCity.createTreeNodes(capsuleMap);
+                final Set<String> cityAndCountrySet2 = capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
                         .map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
-                renderer = EmployeesAndDistanceNearCity.createRenderer(cityAndCountrySet2);
+                renderer = EmployeesNearCity.createRenderer(cityAndCountrySet2);
                 break;
         }
         final JTree tree = new JTree(rootNode);

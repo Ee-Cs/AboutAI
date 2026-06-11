@@ -63,5 +63,6 @@ public class ServicesConstants {
                     DOCUMENT_TO_STRING.apply(document, "occupation"),
                     DOCUMENT_TO_STRING.apply(document, "country"),
                     DOCUMENT_TO_STRING.apply(document, "city")),
-            Double.parseDouble(document.getString("vectorDistance")));
+            Double.parseDouble(document.getString("vectorDistance")),
+            true);
 }

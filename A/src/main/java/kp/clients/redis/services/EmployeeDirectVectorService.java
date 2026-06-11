@@ -3,6 +3,7 @@ package kp.clients.redis.services;
 import ai.djl.inference.Predictor;
 import ai.djl.repository.zoo.ZooModel;
 import kp.clients.redis.PoolInitializer;
+import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
 import org.json.JSONArray;
 import org.slf4j.Logger;
@@ -49,11 +50,11 @@ public class EmployeeDirectVectorService {
      * Demonstrates semantic occupation approximation using DJL and Redis Vector Search.
      * </p>
      *
-     * @return the employee map
+     * @return the capsule map
      */
-    public static Map<String, List<Employee>> findEmployeesFromOccupationalGroup() {
+    public static Map<String, List<Capsule>> findEmployeesFromOccupationalGroup() {
 
-        final Map<String, List<Employee>> employeeMap = new LinkedHashMap<>();
+        final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
         try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
@@ -66,17 +67,16 @@ public class EmployeeDirectVectorService {
                 } catch (Exception e) {
                     embedding = new float[384];
                 }
-                final List<Employee> employees =
+                final List<Capsule> capsuleList =
                         resolveEmployeesFromVectorSet(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding);
-                employeeMap.put(occupationalGroup, employees);
-                logger.info("occupational group[{}], employees count[{}]", occupationalGroup, employees.size());
+                capsuleMap.put(occupationalGroup, capsuleList);
             });
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        reportQueryResults(employeeMap, "occupation group");
+        ServicesHelper.reportQueryResults(capsuleMap, "occupation group");
         logger.info("findEmployeesFromOccupationalGroup():");
-        return employeeMap;
+        return capsuleMap;
     }
 
     /**
@@ -104,11 +104,11 @@ public class EmployeeDirectVectorService {
      * Demonstrates how text-embedding models approximate regional and national grouping.
      * </p>
      *
-     * @return the employee map
+     * @return the capsule map
      */
-    public static Map<String, List<Employee>> findEmployeesNearCity() {
+    public static Map<String, List<Capsule>> findEmployeesNearCity() {
 
-        final Map<String, List<Employee>> employeeMap = new LinkedHashMap<>();
+        final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
         try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
@@ -121,16 +121,16 @@ public class EmployeeDirectVectorService {
                 } catch (Exception e) {
                     embedding = new float[384];
                 }
-                final List<Employee> employees =
+                final List<Capsule> capsuleList =
                         resolveEmployeesFromVectorSet(EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding);
-                employeeMap.put(cityAndCountry, employees);
+                capsuleMap.put(cityAndCountry, capsuleList);
             });
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        reportQueryResults(employeeMap, "city and country");
+        ServicesHelper.reportQueryResults(capsuleMap, "city and country");
         logger.info("findEmployeesNearCity():");
-        return employeeMap;
+        return capsuleMap;
     }
 
     /**
@@ -222,41 +222,28 @@ public class EmployeeDirectVectorService {
      * @param embedding    the query embedding
      * @return the resolved employee list
      */
-    private static List<Employee> resolveEmployeesFromVectorSet(
-            String vectorSetKey, float[] embedding) {
+    private static List<Capsule> resolveEmployeesFromVectorSet(String vectorSetKey, float[] embedding) {
 
-        final List<String> names = CLIENT.vsim(vectorSetKey, embedding, new VSimParams().count(RESULTS_LIMIT));
-        final List<Response<String>> responses;
+        final Map<String, Double> namesWithScoresMap =
+                CLIENT.vsimWithScores(vectorSetKey, embedding, new VSimParams().count(RESULTS_LIMIT));
+
+        logger.error("##################################");// FIXME ##############################
+        logger.error(namesWithScoresMap.toString());
+        logger.error("##################################");// FIXME ##############################
+
+        final Map<String, Response<String>> responseMap = new LinkedHashMap<>();
         try (Pipeline pipeline = CLIENT.pipelined()) {
-            responses = names.stream().map(name -> pipeline.vgetattr(vectorSetKey, name)).toList();
+            namesWithScoresMap.keySet().forEach(name ->
+                    responseMap.put(name, pipeline.vgetattr(vectorSetKey, name)));
             pipeline.sync();
         }
-        return responses.stream()
-                .map(Response::get)
-                .map(attr -> Optional.ofNullable(attr)
+        return responseMap.entrySet().stream().map(entry ->
+                Optional.of(entry.getValue())
+                        .map(Response::get)
                         .map(JSON_MAPPER::readTree)
                         .map(NODE_TO_EMPLOYEE)
-                        .orElse(null))
-                .filter(Objects::nonNull)
-                .collect(Collectors.toList());
-    }
-
-    /**
-     * Reports the query results.
-     *
-     * @param employeeMap the employee map
-     * @param label       the label
-     */
-    private static void reportQueryResults(Map<String, List<Employee>> employeeMap, String label) {
-
-        final StringBuilder strBld = new StringBuilder();
-        employeeMap.forEach((key, value) -> {
-            strBld.append(String.format("%s[%s]%n", label, key));
-            value.forEach(employee -> strBld.append(
-                    String.format("\t name[%18s], city[%26s], occupation[%21s]%n",
-                            FULL_NAME_FUN.apply(employee), CITY_COUNTRY_FUN.apply(employee), employee.occupation())));
-        });
-        logger.info(strBld.toString());
+                        .map(emp -> new Capsule(emp, namesWithScoresMap.get(entry.getKey()), false))
+        ).filter(Optional::isPresent).map(Optional::get).collect(Collectors.toList());
     }
 
 }

@@ -2,9 +2,17 @@ package kp.clients.redis.models;
 
 /**
  * Capsule
+ * <p>
+ * The score flag values:
+ *     <ul>
+ *         <li>true - score is the vector distance score</li>
+ *         <li>false - score is the similarity score</li>
+ *     </ul>
+ * </p>
  *
  * @param employee the employee
- * @param vectorDistance the vector distance score
+ * @param score    the score
+ * @param flag     the score flag
  */
-public record Capsule(Employee employee, Double vectorDistance) {
+public record Capsule(Employee employee, Double score, boolean flag) {
 }

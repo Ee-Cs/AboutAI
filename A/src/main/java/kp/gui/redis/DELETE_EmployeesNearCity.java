@@ -1,6 +1,6 @@
 package kp.gui.redis;
 
-import kp.clients.redis.models.Capsule;
+import kp.clients.redis.models.Employee;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -14,7 +14,7 @@ import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
 import static kp.clients.redis.services.ServicesConstants.FULL_NAME_FUN;
 import static kp.gui.GuiClientConstants.BISQUE;
 
-public class EmployeesAndDistanceNearCity {
+public class DELETE_EmployeesNearCity {
 
     /**
      * Creates a custom renderer to color nodes according to the requested specifications.
@@ -30,10 +30,8 @@ public class EmployeesAndDistanceNearCity {
                     if (level == 1) {
                         setBackground(Color.YELLOW);
                     } else if (level == 2) {
-                        setBackground(Color.CYAN);
-                    } else if (level == 3) {
                         setBackground(BISQUE);
-                    } else if (level == 4 && cityAndCountrySet.contains(node.toString())) {
+                    } else if (level == 3 && cityAndCountrySet.contains(node.toString())) {
                         setBackground(Color.GREEN);
                     } else {
                         setBackground(Color.WHITE);
@@ -48,29 +46,26 @@ public class EmployeesAndDistanceNearCity {
     /**
      * Builds the tree structure under the root node "Cities".
      *
-     * @param capsuleMap the capsule map
+     * @param employeeMap the employee map
      * @return the tree node
      */
-    public static DefaultMutableTreeNode createTreeNodes(Map<String, List<Capsule>> capsuleMap) {
+    public static DefaultMutableTreeNode createTreeNodes(Map<String, List<Employee>> employeeMap) {
 
         final DefaultMutableTreeNode root = new DefaultMutableTreeNode("Cities");
-        if (capsuleMap == null || capsuleMap.isEmpty()) {
+        if (employeeMap == null || employeeMap.isEmpty()) {
             return root;
         }
         final AtomicInteger atomic = new AtomicInteger();
-        capsuleMap.forEach((cityAndCountry, capsuleList) -> {
+        employeeMap.forEach((cityAndCountry, employeeList) -> {
             final DefaultMutableTreeNode cityAndCountryNode = new DefaultMutableTreeNode(
                     String.format("%d. %s", atomic.incrementAndGet(), cityAndCountry));
             final AtomicInteger empAtomic = new AtomicInteger();
-            Optional.ofNullable(capsuleList).stream().flatMap(Collection::stream).forEach(capsule -> {
-                final DefaultMutableTreeNode capsuleNode = new DefaultMutableTreeNode(
-                        String.format("%d. distance %.3f", empAtomic.incrementAndGet(), capsule.vectorDistance()));
-                final DefaultMutableTreeNode employeeNode = new DefaultMutableTreeNode(
-                        String.format("%s", FULL_NAME_FUN.apply(capsule.employee())));
-                employeeNode.add(new DefaultMutableTreeNode(CITY_COUNTRY_FUN.apply(capsule.employee())));
-                employeeNode.add(new DefaultMutableTreeNode(capsule.employee().occupation()));
-                capsuleNode.add(employeeNode);
-                cityAndCountryNode.add(capsuleNode);
+            Optional.ofNullable(employeeList).stream().flatMap(Collection::stream).forEach(employee -> {
+                final DefaultMutableTreeNode empNode = new DefaultMutableTreeNode(
+                        String.format("%d. %s", empAtomic.incrementAndGet(), FULL_NAME_FUN.apply(employee)));
+                empNode.add(new DefaultMutableTreeNode(CITY_COUNTRY_FUN.apply(employee)));
+                empNode.add(new DefaultMutableTreeNode(employee.occupation()));
+                cityAndCountryNode.add(empNode);
             });
             root.add(cityAndCountryNode);
         });

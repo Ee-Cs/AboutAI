@@ -3,14 +3,23 @@ package kp.clients.redis.services;
 import ai.djl.huggingface.translator.TextEmbeddingTranslatorFactory;
 import ai.djl.repository.zoo.Criteria;
 import ai.djl.training.util.ProgressBar;
+import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.lang.invoke.MethodHandles;
 import java.util.List;
+import java.util.Map;
+
+import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
+import static kp.clients.redis.services.ServicesConstants.FULL_NAME_FUN;
 
 /**
  * The helper class for the services.
  */
 public class ServicesHelper {
+    private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
 
     /**
      * Builds the search criteria.
@@ -26,6 +35,30 @@ public class ServicesHelper {
                 .optProgress(new ProgressBar())
                 .build();
     }
+
+    /**
+     * Reports the query results.
+     *
+     * @param capsuleMap the capsule map
+     * @param label      the label
+     */
+    public static void reportQueryResults(Map<String, List<Capsule>> capsuleMap, String label) {
+
+        final StringBuilder strBld = new StringBuilder();
+        capsuleMap.forEach((key, value) -> {
+            strBld.append(String.format("%s[%s]%n", label, key));
+            value.forEach(capsule -> strBld.append(
+                    String.format(
+                            "\t %s[%.3f], name[%18s], city[%26s], occupation[%21s]%n",
+                            capsule.flag() ? "distance" : "similarity", capsule.score(),
+                            FULL_NAME_FUN.apply(capsule.employee()),
+                            CITY_COUNTRY_FUN.apply(capsule.employee()),
+                            capsule.employee().occupation()))
+            );
+        });
+        logger.info(strBld.toString());
+    }
+
 
     /**
      * Generates a realistic mock dataset containing 32 localized corporate employees.

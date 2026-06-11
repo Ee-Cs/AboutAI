@@ -1,6 +1,6 @@
 package kp.gui.redis;
 
-import kp.clients.redis.models.Employee;
+import kp.clients.redis.models.Capsule;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -31,8 +31,10 @@ public class EmployeesByOccupation {
                     if (level == 1) {
                         setBackground(Color.YELLOW);
                     } else if (level == 2) {
+                        setBackground(Color.CYAN);
+                    } else if (level == 3) {
                         setBackground(BISQUE);
-                    } else if (level == 3 && occupationSet.contains(node.toString())) {
+                    } else if (level == 4 && occupationSet.contains(node.toString())) {
                         setBackground(Color.GREEN);
                     } else {
                         setBackground(Color.WHITE);
@@ -47,26 +49,30 @@ public class EmployeesByOccupation {
     /**
      * Builds the tree structure under the root node "Occupational Groups".
      *
-     * @param employeeMap the employee map
+     * @param capsuleMap the capsule map
      * @return the tree node
      */
-    public static DefaultMutableTreeNode createTreeNodes(Map<String, List<Employee>> employeeMap) {
+    public static DefaultMutableTreeNode createTreeNodes(Map<String, List<Capsule>> capsuleMap) {
 
         final DefaultMutableTreeNode root = new DefaultMutableTreeNode("Occupational Groups");
-        if (employeeMap == null || employeeMap.isEmpty()) {
+        if (capsuleMap == null || capsuleMap.isEmpty()) {
             return root;
         }
         final AtomicInteger atomic = new AtomicInteger();
-        employeeMap.forEach((occupationalGroup, employeeList) -> {
+        capsuleMap.forEach((occupationalGroup, capsuleList) -> {
             final DefaultMutableTreeNode occupationalGroupNode = new DefaultMutableTreeNode(
                     String.format("%d. %s", atomic.incrementAndGet(), occupationalGroup));
             final AtomicInteger empAtomic = new AtomicInteger();
-            Optional.ofNullable(employeeList).stream().flatMap(Collection::stream).forEach(employee -> {
-                final DefaultMutableTreeNode empNode = new DefaultMutableTreeNode(
-                        String.format("%d. %s", empAtomic.incrementAndGet(), FULL_NAME_FUN.apply(employee)));
-                empNode.add(new DefaultMutableTreeNode(employee.occupation()));
-                empNode.add(new DefaultMutableTreeNode(CITY_COUNTRY_FUN.apply(employee)));
-                occupationalGroupNode.add(empNode);
+            Optional.ofNullable(capsuleList).stream().flatMap(Collection::stream).forEach(capsule -> {
+                final DefaultMutableTreeNode capsuleNode = new DefaultMutableTreeNode(
+                        String.format("%d. %s %.3f", empAtomic.incrementAndGet(),
+                                capsule.flag() ? "distance" : "similarity", capsule.score()));
+                final DefaultMutableTreeNode employeeNode = new DefaultMutableTreeNode(
+                        String.format("%s", FULL_NAME_FUN.apply(capsule.employee())));
+                employeeNode.add(new DefaultMutableTreeNode(capsule.employee().occupation()));
+                employeeNode.add(new DefaultMutableTreeNode(CITY_COUNTRY_FUN.apply(capsule.employee())));
+                capsuleNode.add(employeeNode);
+                occupationalGroupNode.add(capsuleNode);
             });
             root.add(occupationalGroupNode);
         });
