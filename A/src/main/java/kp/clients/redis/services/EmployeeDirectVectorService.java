@@ -226,11 +226,6 @@ public class EmployeeDirectVectorService {
 
         final Map<String, Double> namesWithScoresMap =
                 CLIENT.vsimWithScores(vectorSetKey, embedding, new VSimParams().count(RESULTS_LIMIT));
-
-        logger.error("##################################");// FIXME ##############################
-        logger.error(namesWithScoresMap.toString());
-        logger.error("##################################");// FIXME ##############################
-
         final Map<String, Response<String>> responseMap = new LinkedHashMap<>();
         try (Pipeline pipeline = CLIENT.pipelined()) {
             namesWithScoresMap.keySet().forEach(name ->
