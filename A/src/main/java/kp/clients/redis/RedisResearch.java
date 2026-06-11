@@ -5,6 +5,7 @@ import ai.djl.inference.Predictor;
 import ai.djl.repository.zoo.Criteria;
 import ai.djl.repository.zoo.ZooModel;
 import ai.djl.training.util.ProgressBar;
+import kp.clients.redis.models.Person;
 import kp.utils.Tools;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

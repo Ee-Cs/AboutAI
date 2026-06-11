@@ -1,10 +1,10 @@
 package kp.gui;
 
+import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
 import kp.clients.redis.services.EmployeeDirectVectorService;
-import kp.gui.redis.EmployeesByGender;
-import kp.gui.redis.EmployeesByOccupation;
-import kp.gui.redis.EmployeesNearCity;
+import kp.clients.redis.services.EmployeeIndexedSearchService;
+import kp.gui.redis.*;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -32,7 +32,6 @@ public class GuiClientLauncher {
      * The primary entry point for launching the GUI application.
      */
     static void main() {
-
         EmployeeDirectVectorService.addEmployeesDataset();
         SwingUtilities.invokeLater(GuiClientLauncher::createAndShowGUI);
     }
@@ -46,45 +45,43 @@ public class GuiClientLauncher {
         Optional.ofNullable(GuiClientLauncher.class.getResource(APP_ICON))
                 .map(ImageIcon::new).map(ImageIcon::getImage).ifPresent(frame::setIconImage);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setPreferredSize(WINDOW_DIMENSION);
-        frame.setMinimumSize(WINDOW_DIMENSION);
-        frame.setMaximumSize(WINDOW_DIMENSION);
-        frame.getContentPane().add(createTabbedPane());
+        final JPanel jPanel = new JPanel();
+        jPanel.setLayout(new GridLayout(1, 2, 5, 0));
+        jPanel.add(createTabbedPane(List.of("L1", "L2", "L3")));
+        jPanel.add(createTabbedPane(List.of("R1", "R2")));
+        frame.getContentPane().add(jPanel);
         frame.pack();
         frame.setVisible(true);
+        frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
     }
 
     /**
      * Creates tabbed pane.
      *
+     * @param keyList thr key list
      * @return the tabbed pane
      */
-    private static JTabbedPane createTabbedPane() {
+    private static JTabbedPane createTabbedPane(List<String> keyList) {
 
         final JTabbedPane tabbedPane = new JTabbedPane();
-        for (int index = 0; index < 3; index++) {
+        keyList.forEach(key -> {
             final Box box = Box.createVerticalBox();
-            box.add(createQueryButton(index, box));
-            final String title = switch (index) {
-                case 0 -> FIND_EMPLOYEES_BY_OCCUPATION_TITLE;
-                case 1 -> FIND_EMPLOYEES_NEAR_CITY_TITLE;
-                default -> FIND_EMPLOYEES_BY_GENDER_TITLE;
-            };
-            tabbedPane.addTab(title, null, box, null);
-        }
+            box.add(createQueryButton(key, box));
+            tabbedPane.addTab(LABEL_MAP.get(key).get("Title"), null, box, LABEL_MAP.get(key).get("Tip"));
+        });
         return tabbedPane;
     }
 
     /**
      * Creates query button.
      *
-     * @param index the index
-     * @param box   the box container
+     * @param key the key
+     * @param box the box container
      * @return the button
      */
-    private static JButton createQueryButton(int index, Box box) {
+    private static JButton createQueryButton(String key, Box box) {
 
-        final JButton button = new JButton(QUERY_BUTTON_LABEL);
+        final JButton button = new JButton(LABEL_MAP.get(key).get("Button"));
         button.setPreferredSize(QUERY_BUTTON_DIMENSION);
         button.setMaximumSize(QUERY_BUTTON_DIMENSION);
         button.setMinimumSize(QUERY_BUTTON_DIMENSION);
@@ -95,7 +92,7 @@ public class GuiClientLauncher {
             if (box.getComponentCount() > 1) {
                 box.remove(box.getComponentCount() - 1);
             }
-            box.add(createScrollPane(index));
+            box.add(createScrollPane(key));
             box.revalidate();
             box.repaint();
         });
@@ -105,36 +102,54 @@ public class GuiClientLauncher {
     /**
      * Creates scroll pane.
      *
-     * @param index the index
+     * @param selector the selector
      * @return the scroll pane
      */
-    private static JScrollPane createScrollPane(int index) {
+    private static JScrollPane createScrollPane(String selector) {
 
         final DefaultMutableTreeNode rootNode;
         final DefaultTreeCellRenderer renderer;
 
-        switch (index) {
-            case 0:
+        switch (selector) {
+            case "L1":
                 final Map<String, List<Employee>> employeeMap1 =
                         EmployeeDirectVectorService.findEmployeesFromOccupationalGroup();
                 rootNode = EmployeesByOccupation.createTreeNodes(employeeMap1);
-                final Set<String> occupationSet = employeeMap1.values().stream()
+                final Set<String> occupationSet1 = employeeMap1.values().stream()
                         .flatMap(Collection::stream).map(Employee::occupation).collect(Collectors.toSet());
-                renderer = EmployeesByOccupation.createRenderer(occupationSet);
+                renderer = EmployeesByOccupation.createRenderer(occupationSet1);
                 break;
-            case 1:
+            case "L2":
                 final Map<String, List<Employee>> employeeMap2 =
                         EmployeeDirectVectorService.findEmployeesNearCity();
                 rootNode = EmployeesNearCity.createTreeNodes(employeeMap2);
-                final Set<String> cityAndCountrySet = employeeMap2.values().stream()
+                final Set<String> cityAndCountrySet1 = employeeMap2.values().stream()
                         .flatMap(Collection::stream).map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
-                renderer = EmployeesNearCity.createRenderer(cityAndCountrySet);
+                renderer = EmployeesNearCity.createRenderer(cityAndCountrySet1);
                 break;
-            default:
+            case "L3":
                 final Map<String, Map<String, List<Employee>>> employeeMap3 =
                         EmployeeDirectVectorService.aggregateEmployeesByGender();
                 rootNode = EmployeesByGender.createTreeNodes(employeeMap3);
                 renderer = EmployeesByGender.createRenderer();
+                break;
+            case "R1":
+                final Map<String, List<Capsule>> capsuleMap1 =
+                        EmployeeIndexedSearchService.findEmployeesFromOccupationalGroup();
+                rootNode = EmployeesAndDistanceByOccupation.createTreeNodes(capsuleMap1);
+                final Set<String> occupationSet2 = capsuleMap1.values().stream()
+                        .flatMap(Collection::stream).map(Capsule::employee)
+                        .map(Employee::occupation).collect(Collectors.toSet());
+                renderer = EmployeesAndDistanceByOccupation.createRenderer(occupationSet2);
+                break;
+            default:
+                final Map<String, List<Capsule>> capsuleMap2 =
+                        EmployeeIndexedSearchService.findEmployeesNearCity();
+                rootNode = EmployeesAndDistanceNearCity.createTreeNodes(capsuleMap2);
+                final Set<String> cityAndCountrySet2 = capsuleMap2.values().stream()
+                        .flatMap(Collection::stream).map(Capsule::employee)
+                        .map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
+                renderer = EmployeesAndDistanceNearCity.createRenderer(cityAndCountrySet2);
                 break;
         }
         final JTree tree = new JTree(rootNode);

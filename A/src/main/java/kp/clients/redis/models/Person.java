@@ -1,4 +1,4 @@
-package kp.clients.redis;
+package kp.clients.redis.models;
 
 import java.util.Arrays;
 import java.util.List;
@@ -11,14 +11,14 @@ import java.util.List;
  * @param died        date of death
  * @param description the description
  */
-record Person(String name, int born, int died, String description) {
+public record Person(String name, int born, int died, String description) {
 
     /**
      * Creates the dataset.
      *
      * @return the list of persons
      */
-    static List<Person> createPeople() {
+    public static List<Person> createPeople() {
         return Arrays.asList(
                 new Person("Marie Curie", 1867, 1934, """
                         Polish-French chemist and physicist.

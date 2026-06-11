@@ -16,6 +16,9 @@ import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
 import static kp.clients.redis.services.ServicesConstants.FULL_NAME_FUN;
 import static kp.gui.GuiClientConstants.BISQUE;
 
+/**
+ * Employees aggregated by gender.
+ */
 public class EmployeesByGender {
 
     /**

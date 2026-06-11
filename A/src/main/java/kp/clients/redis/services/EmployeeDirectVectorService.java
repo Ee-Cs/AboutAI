@@ -176,14 +176,14 @@ public class EmployeeDirectVectorService {
         try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
-            float[] maleAnchorVector = predictor.predict("male first name");
-            float[] femaleAnchorVector = predictor.predict("female first name");
+            final float[] maleAnchorVector = predictor.predict("male first name");
+            final float[] femaleAnchorVector = predictor.predict("female first name");
             for (Employee employee : ServicesHelper.createEmployeesDataset()) {
                 float[] nameEmbedding = predictor.predict(employee.firstName());
                 double maleScore = calculateDotProduct(nameEmbedding, maleAnchorVector);
                 double femaleScore = calculateDotProduct(nameEmbedding, femaleAnchorVector);
-
-                Map<String, List<Employee>> countryMap = employeeMap.get(maleScore > femaleScore ? MALE_LABEL : FEMALE_LABEL);
+                final Map<String, List<Employee>> countryMap =
+                        employeeMap.get(maleScore > femaleScore ? MALE_LABEL : FEMALE_LABEL);
                 List<Employee> list = countryMap.get(employee.country());
                 list.add(employee);
             }

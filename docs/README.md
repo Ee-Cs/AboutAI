@@ -1,5 +1,4 @@
 # Redis
-### 
 
 <details>
 <summary>GUI Client Screenshots</summary>
@@ -8,6 +7,23 @@
 ![Find Employees near City](./images/Screenshot_Find_Employees_near_City.jpg)
 ![Find Employees by Gender](./images/Screenshot_Find_Employees_by_Gender.jpg)
 </details>
+
+### The architecture
+| Service | Redis API | Data Structure | Purpose |
+|---|---|---|---|
+| `EmployeeDirectVectorService` | `vsim` | Vector Sets + JSON | Lightweight, decoupled |
+| `EmployeeIndexedSearchService` | `ftSearch` (KNN) | Hashes + FT Index | Schema-managed, rich metadata |
+
+KNN vector search finds the top k nearest neighbors to a query vector.
+
+| Acronym | Description |
+|---|---------------------|
+| BF | Bloom Filter        |
+| CF | Cuckoo Filter       |
+| CMS | Count-Min Sketch    |
+| FT | Full-Text Search    |
+| KNN | K-Nearest Neighbors |
+| TS | Time Series         |
 
 ### Documentation Links
 - https://redis.io/docs/latest/develop/

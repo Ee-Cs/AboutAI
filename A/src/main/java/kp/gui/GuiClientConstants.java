@@ -1,6 +1,7 @@
 package kp.gui;
 
 import java.awt.*;
+import java.util.Map;
 
 /**
  * GUI client constants.
@@ -8,13 +9,24 @@ import java.awt.*;
 public class GuiClientConstants {
     public static final String TITLE = "GUI Client";
     public static final String APP_ICON = "/images/icon.gif";
-    //  find employees using semantic occupation approximation
-    public static final String FIND_EMPLOYEES_BY_OCCUPATION_TITLE = "Find Employees by Occupation";
-    public static final String FIND_EMPLOYEES_NEAR_CITY_TITLE = "Find Employees near City";
-    public static final String FIND_EMPLOYEES_BY_GENDER_TITLE = "Find Employees by Gender";
-    public static final Dimension WINDOW_DIMENSION = new Dimension(600, 900);
-    public static final String QUERY_BUTTON_LABEL = "<html><font color=#bb0000>Run Query</font>";
-    public static final Dimension QUERY_BUTTON_DIMENSION = new Dimension(68, 22);
+    public static final Map<String, Map<String, String>> LABEL_MAP = Map.of(
+            "L1", Map.of("Title", "Find Employees by Occupation",
+                    "Tip", "Find employees using semantic occupation approximation.",
+                    "Button", "<html><font color=#bb0000>Run Vector Set Query</font>"),
+            "L2", Map.of("Title", "Find Employees near City",
+                    "Tip", "Find employees located near a given city using semantic location embeddings.",
+                    "Button", "<html><font color=#bb0000>Run Vector Set Query</font>"),
+            "L3", Map.of("Title", "Aggregate Employees by Gender",
+                    "Tip", "",
+                    "Button", "<html><font color=#bb0000>Run Aggregation</font>"),
+            "R1", Map.of("Title", "Find Employees by Occupation",
+                    "Tip", "",
+                    "Button", "<html><font color=#bb0000>Run KNN Query</font>"),
+            "R2", Map.of("Title", "Find Employees near City",
+                    "Tip", "",
+                    "Button", "<html><font color=#bb0000>Run KNN Query</font>")
+            );
+    public static final Dimension QUERY_BUTTON_DIMENSION = new Dimension(150, 22);
     /*
     Java's Color.GREEN is #00FF00 (Lime)
     Color.YELLOW predefined in Swing

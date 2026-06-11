@@ -22,6 +22,7 @@ public class ServicesConstants {
     static final String EMPLOYEES_LOCATION_VECTOR_SET_KEY = "EmployeesLocation";
     static final String EMPLOYEES_INDEX = "EmployeesIndex";
     static final String KEY_PREFIX = "emp:";
+    static final int NUMBER_OF_NEAREST_NEIGHBORS = 5;
     static final List<String> OCCUPATIONAL_GROUP_LIST = List.of(
             "scientist", "merchant", "musician", "physician", "lawyer");
     static final List<String> CITY_AND_COUNTRY_LIST = List.of(

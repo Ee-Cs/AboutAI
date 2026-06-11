@@ -36,19 +36,18 @@ public class EmployeeIndexedSearchService {
     private static final RedisClient CLIENT = PoolInitializer.createClient();
 
     /**
-     * Main execution pipeline
+     * Executes similarity search for each generic occupational group.
+     *
+     * @return the capsule map
      */
-    public static void main() {
+    public static Map<String, List<Capsule>> findEmployeesFromOccupationalGroup() {
 
         recreateVectorSearchIndex();
-
+        final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
         try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             populateEmployees(predictor, Employee::occupation, "occupationEmbedding");
-            populateEmployees(predictor, ServicesConstants.CITY_COUNTRY_FUN, "locationEmbedding");
-
-            final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
             OCCUPATIONAL_GROUP_LIST.forEach(occupationGroup -> {
                 final Query query = createOccupationQuery(predictor, occupationGroup);
                 final SearchResult searchResult = CLIENT.ftSearch(EMPLOYEES_INDEX, query);
@@ -56,9 +55,25 @@ public class EmployeeIndexedSearchService {
                         .map(DOCUMENT_TO_CAPSULE).toList());
             });
             reportQueryResults(capsuleMap, "occupation group");
-            logger.info("- ".repeat(50));
+        } catch (Exception e) {
+            logger.error(e.getMessage(), e);
+        }
+        return capsuleMap;
+    }
 
-            capsuleMap.clear();
+    /**
+     * Find employees located near a given city using semantic location embeddings.
+     *
+     * @return the capsule map
+     */
+    public static Map<String, List<Capsule>> findEmployeesNearCity() {
+
+        recreateVectorSearchIndex();
+        final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
+             Predictor<String, float[]> predictor = zooModel.newPredictor()) {
+
+            populateEmployees(predictor, ServicesConstants.CITY_COUNTRY_FUN, "locationEmbedding");
             CITY_AND_COUNTRY_LIST.forEach(cityAndCountry -> {
                 final Query query = createLocationQuery(predictor, cityAndCountry);
                 final SearchResult searchResult = CLIENT.ftSearch(EMPLOYEES_INDEX, query);
@@ -69,8 +84,8 @@ public class EmployeeIndexedSearchService {
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
+        return capsuleMap;
     }
-
 
     /**
      * Create a vector search index specifically configured for Employee Hashes
@@ -140,7 +155,7 @@ public class EmployeeIndexedSearchService {
      * @param occupationGroup the occupation group
      * @return the query
      */
-    static Query createOccupationQuery(Predictor<String, float[]> predictor, String occupationGroup) {
+    private static Query createOccupationQuery(Predictor<String, float[]> predictor, String occupationGroup) {
 
         byte[] embedding;
         try {
@@ -148,9 +163,8 @@ public class EmployeeIndexedSearchService {
         } catch (Exception e) {
             embedding = new byte[384 * Float.BYTES];
         }
-        int K = 4;
         return new Query("*=>[KNN $K @occupationEmbedding $BLOB AS vectorDistance]")
-                .addParam("K", K)
+                .addParam("K", NUMBER_OF_NEAREST_NEIGHBORS)
                 .addParam("BLOB", embedding)
                 .setSortBy("vectorDistance", true)
                 .dialect(2);
@@ -163,7 +177,7 @@ public class EmployeeIndexedSearchService {
      * @param cityAndCountry the city and country
      * @return the query
      */
-    static Query createLocationQuery(Predictor<String, float[]> predictor, String cityAndCountry) {
+    private static Query createLocationQuery(Predictor<String, float[]> predictor, String cityAndCountry) {
 
         byte[] embedding;
         try {
@@ -171,9 +185,8 @@ public class EmployeeIndexedSearchService {
         } catch (Exception e) {
             embedding = new byte[384 * Float.BYTES];
         }
-        int K = 4;
         return new Query("*=>[KNN $K @locationEmbedding $BLOB AS vectorDistance]")
-                .addParam("K", K)
+                .addParam("K", NUMBER_OF_NEAREST_NEIGHBORS)
                 .addParam("BLOB", embedding)
                 .setSortBy("vectorDistance", true)
                 .dialect(2);
