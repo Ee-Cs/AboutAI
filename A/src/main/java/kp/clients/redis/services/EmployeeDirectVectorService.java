@@ -25,7 +25,9 @@ import static kp.clients.redis.services.ServicesConstants.*;
 
 /**
  * Employee service demonstrating the vector set queries.
+ * <p>
  * Search acts directly on decoupled vector set structures.
+ * </p>
  */
 public class EmployeeDirectVectorService {
     private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -74,7 +76,7 @@ public class EmployeeDirectVectorService {
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        ServicesHelper.reportQueryResults(capsuleMap, "occupation group");
+        ServicesHelper.reportQueryResults(capsuleMap, OCCUPATIONAL_GROUP_LABEL);
         logger.info("findEmployeesFromOccupationalGroup():");
         return capsuleMap;
     }
@@ -128,7 +130,7 @@ public class EmployeeDirectVectorService {
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        ServicesHelper.reportQueryResults(capsuleMap, "city and country");
+        ServicesHelper.reportQueryResults(capsuleMap, CITY_AND_COUNTRY_LABEL);
         logger.info("findEmployeesNearCity():");
         return capsuleMap;
     }

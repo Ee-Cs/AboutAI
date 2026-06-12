@@ -57,7 +57,7 @@ public class EmployeeIndexedSearchService {
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        ServicesHelper.reportQueryResults(capsuleMap, "occupation group");
+        ServicesHelper.reportQueryResults(capsuleMap, OCCUPATIONAL_GROUP_LABEL);
         logger.info("findEmployeesFromOccupationalGroup():");
         return capsuleMap;
     }
@@ -84,7 +84,7 @@ public class EmployeeIndexedSearchService {
         } catch (Exception e) {
             logger.error(e.getMessage(), e);
         }
-        ServicesHelper.reportQueryResults(capsuleMap, "city and country");
+        ServicesHelper.reportQueryResults(capsuleMap, CITY_AND_COUNTRY_LABEL);
         logger.info("findEmployeesNearCity():");
         return capsuleMap;
     }

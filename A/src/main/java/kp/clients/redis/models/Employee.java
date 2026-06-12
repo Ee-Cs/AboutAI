@@ -1,7 +1,7 @@
 package kp.clients.redis.models;
 
 /**
- * Employee
+ * The employee.
  *
  * @param firstName  the first name
  * @param lastName   the last name

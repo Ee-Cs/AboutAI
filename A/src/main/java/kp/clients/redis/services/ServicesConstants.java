@@ -15,6 +15,8 @@ import java.util.function.Function;
  */
 public class ServicesConstants {
     static final int RESULTS_LIMIT = 5;
+    static final String OCCUPATIONAL_GROUP_LABEL = "occupational group";
+    static final String CITY_AND_COUNTRY_LABEL = "city and country";
     static final String FEMALE_LABEL = "Female";
     static final String MALE_LABEL = "Male";
     static final String EMPLOYEES_DATASET_KEY = "Employees";
@@ -30,7 +32,6 @@ public class ServicesConstants {
     static final List<String> CITY_AND_COUNTRY_LIST = List.of(
             "Oxford, Great Britain", "Bourges, France", "Kassel, Germany",
             "Zaragoza, Spain", "Bologna, Italy");
-
     public static final Function<Employee, String> FULL_NAME_FUN =
             employee -> employee.firstName() + " " + employee.lastName();
     public static final Function<Employee, String> CITY_COUNTRY_FUN =

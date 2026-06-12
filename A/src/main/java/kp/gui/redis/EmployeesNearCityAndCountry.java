@@ -2,19 +2,18 @@ package kp.gui.redis;
 
 import kp.clients.redis.models.Capsule;
 
-import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeCellRenderer;
-import java.awt.*;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
 import static kp.clients.redis.services.ServicesConstants.FULL_NAME_FUN;
-import static kp.gui.GuiClientConstants.BISQUE;
 
-public class EmployeesNearCity {
+/**
+ * Employees found near city and country.
+ */
+public class EmployeesNearCityAndCountry {
 
     /**
      * Builds the tree structure under the root node "Cities".

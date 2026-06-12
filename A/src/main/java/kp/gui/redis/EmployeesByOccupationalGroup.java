@@ -2,21 +2,18 @@ package kp.gui.redis;
 
 import kp.clients.redis.models.Capsule;
 
-import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeCellRenderer;
-import java.awt.*;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
-import java.util.function.Function;
 
 import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
 import static kp.clients.redis.services.ServicesConstants.FULL_NAME_FUN;
-import static kp.gui.GuiClientConstants.BISQUE;
 
-public class EmployeesByOccupation {
+/**
+ * Employees found by occupational group.
+ */
+public class EmployeesByOccupationalGroup {
 
     /**
      * Builds the tree structure under the root node "Occupational Groups".

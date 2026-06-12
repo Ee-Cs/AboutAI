@@ -1,7 +1,7 @@
 package kp.clients.redis.models;
 
 /**
- * Capsule
+ * The capsule with an employee and its score.
  * <p>
  * The score flag values:
  *     <ul>

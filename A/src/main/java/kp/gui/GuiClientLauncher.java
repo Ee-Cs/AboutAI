@@ -5,8 +5,8 @@ import kp.clients.redis.models.Employee;
 import kp.clients.redis.services.EmployeeDirectVectorService;
 import kp.clients.redis.services.EmployeeIndexedSearchService;
 import kp.gui.redis.EmployeesByGender;
-import kp.gui.redis.EmployeesByOccupation;
-import kp.gui.redis.EmployeesNearCity;
+import kp.gui.redis.EmployeesByOccupationalGroup;
+import kp.gui.redis.EmployeesNearCityAndCountry;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -116,14 +116,14 @@ public class GuiClientLauncher {
         switch (selector) {
             case "L1":
                 capsuleMap = EmployeeDirectVectorService.findEmployeesFromOccupationalGroup();
-                rootNode = EmployeesByOccupation.createTreeNodes(capsuleMap);
+                rootNode = EmployeesByOccupationalGroup.createTreeNodes(capsuleMap);
                 renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
                         .map(Employee::occupation).collect(Collectors.toSet()));
                 break;
             case "L2":
                 capsuleMap = EmployeeDirectVectorService.findEmployeesNearCity();
-                rootNode = EmployeesNearCity.createTreeNodes(capsuleMap);
+                rootNode = EmployeesNearCityAndCountry.createTreeNodes(capsuleMap);
                 renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
                         .map(CITY_COUNTRY_FUN).collect(Collectors.toSet()));
@@ -136,14 +136,14 @@ public class GuiClientLauncher {
                 break;
             case "R1":
                 capsuleMap = EmployeeIndexedSearchService.findEmployeesFromOccupationalGroup();
-                rootNode = EmployeesByOccupation.createTreeNodes(capsuleMap);
+                rootNode = EmployeesByOccupationalGroup.createTreeNodes(capsuleMap);
                 renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
                         .map(Employee::occupation).collect(Collectors.toSet()));
                 break;
             default:
                 capsuleMap = EmployeeIndexedSearchService.findEmployeesNearCity();
-                rootNode = EmployeesNearCity.createTreeNodes(capsuleMap);
+                rootNode = EmployeesNearCityAndCountry.createTreeNodes(capsuleMap);
                 renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
                         .map(CITY_COUNTRY_FUN).collect(Collectors.toSet()));
