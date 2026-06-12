@@ -19,7 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-import static kp.clients.redis.services.ServicesConstants.*;
+import static kp.clients.redis.services.ServicesConstants.EMPLOYEES_INDEX;
+import static kp.clients.redis.services.ServicesConstants.EMPLOYEE_HASH_FUN;
 
 /**
  * AI Research class demonstrating KNN queries with Distance Scores.
@@ -27,19 +28,14 @@ import static kp.clients.redis.services.ServicesConstants.*;
 public class Aaa {
     private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
     private static final RedisClient CLIENT = PoolInitializer.createClient();
-    private static final List<List<String>> INPUT_LIST = List.of(
-            List.of("musician", "Oxford, Great Britain"),
-            List.of("merchant", "Bourges, France"),
-            List.of("scientist", "Kassel, Germany"),
-            List.of("lawyer", "Zaragoza, Spain"),
-            List.of("physician", "Bologna, Italy")
-    );
-    private static final Function<String, List<List<String>>> INPUT_FUN = og -> List.of(
-            List.of(og, "Oxford, Great Britain"),
-            List.of(og, "Bourges, France"),
-            List.of(og, "Kassel, Germany"),
-            List.of(og, "Zaragoza, Spain"),
-            List.of(og, "Bologna, Italy")
+    private static final List<String> OCCUPATIONAL_GROUP_LIST_1 = List.of(
+            "scientist", "merchant", "musician", "physician", "lawyer");
+    private static final Function<String, List<List<String>>> INPUT_FUN = occupationalGroup -> List.of(
+            List.of(occupationalGroup, "Oxford, Great Britain"),
+            List.of(occupationalGroup, "Bourges, France"),
+            List.of(occupationalGroup, "Kassel, Germany"),
+            List.of(occupationalGroup, "Zaragoza, Spain"),
+            List.of(occupationalGroup, "Bologna, Italy")
     );
     private static final Function<Document, String> CITY_COUNTRY_DOC_FUN =
             doc -> doc.getString("city") + ", " + doc.getString("country");
@@ -47,26 +43,17 @@ public class Aaa {
             doc -> doc.getString("firstName") + " " + doc.getString("lastName");
 
     /**
-     * Main execution pipeline
+     * Main
      */
     public static void main() {
-
-        OCCUPATIONAL_GROUP_LIST.forEach(og -> {
+        OCCUPATIONAL_GROUP_LIST_1.forEach(og -> {
             recreateIndex();
             try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
                  Predictor<String, float[]> predictor = zooModel.newPredictor()) {
                 populateEmployeeLocations(predictor);
-                INPUT_FUN.apply(og).forEach(pair -> {
-                    String occupationalGroup = pair.get(0);
-                    String cityAndCountry = pair.get(1);
-
-                    logger.info("Searching for occupation [{}] near [{}]", occupationalGroup, cityAndCountry);
-                    searchWithDistance(predictor, occupationalGroup, cityAndCountry);
-                    logger.info("-".repeat(60));
-                });
-                logger.info("#".repeat(60));
-//            INPUT_LIST.forEach(pair -> {
-//            });
+                INPUT_FUN.apply(og).forEach(pair ->
+                        searchWithDistance(predictor, pair.getFirst(), pair.getLast()));
+                logger.info("=".repeat(120));
             } catch (Exception e) {
                 logger.error(e.getMessage(), e);
             }
@@ -102,7 +89,8 @@ public class Aaa {
      * @param occupationalGroup the occupational text filter
      * @param cityAndCountry    the city and country vector target
      */
-    public static void searchWithDistance(Predictor<String, float[]> predictor, String occupationalGroup, String cityAndCountry) {
+    public static void searchWithDistance(Predictor<String, float[]> predictor,
+                                          String occupationalGroup, String cityAndCountry) {
 
         byte[] embedding;
         try {
@@ -110,24 +98,26 @@ public class Aaa {
         } catch (Exception e) {
             embedding = new byte[384 * Float.BYTES];
         }
-
         // Hybrid query: Filter by text field '@occupation' first, then perform KNN on the filtered set
-        String hybridQueryStr = String.format("@occupation:%s=>[KNN 10 @embedding $BLOB AS vectorDistance]", occupationalGroup);
-
+        String primaryFilterQuery = String.format("@occupation:%s", occupationalGroup);
+        String hybridQueryStr = String.format("%s=>[KNN 10 @embedding $BLOB AS vectorDistance]", primaryFilterQuery);
         final Query query = new Query(hybridQueryStr)
                 .addParam("BLOB", embedding)
                 .setSortBy("vectorDistance", true)
                 .dialect(2);
-
         final SearchResult searchResult = CLIENT.ftSearch(EMPLOYEES_INDEX, query);
+        final StringBuilder strBld = new StringBuilder();
+        strBld.append(String.format("city and country[%26s], occupation group[%21s]%n", cityAndCountry, occupationalGroup));
         searchResult.getDocuments().forEach(doc -> {
             final double distance = Double.parseDouble(doc.getString("vectorDistance"));
-            logger.info("vectorDistance[{}], name[{}], city & country[{}], occupation[{}]",
-                    String.format("%.3f", distance),
-                    FULL_NAME_DOC_FUN.apply(doc),
-                    CITY_COUNTRY_DOC_FUN.apply(doc),
-                    doc.getString("occupation"));
+            strBld.append(String.format("\t distance[%.3f], name[%18s], city[%26s], occupation[%21s]",
+                    distance, FULL_NAME_DOC_FUN.apply(doc),
+                    CITY_COUNTRY_DOC_FUN.apply(doc), doc.getString("occupation")));
         });
+        if (searchResult.getDocuments().isEmpty()) {
+            strBld.append("\t no matches found");
+        }
+        logger.info(strBld.toString());
     }
 
     /**

@@ -4,7 +4,9 @@ import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
 import kp.clients.redis.services.EmployeeDirectVectorService;
 import kp.clients.redis.services.EmployeeIndexedSearchService;
-import kp.gui.redis.*;
+import kp.gui.redis.EmployeesByGender;
+import kp.gui.redis.EmployeesByOccupation;
+import kp.gui.redis.EmployeesNearCity;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -115,18 +117,16 @@ public class GuiClientLauncher {
             case "L1":
                 capsuleMap = EmployeeDirectVectorService.findEmployeesFromOccupationalGroup();
                 rootNode = EmployeesByOccupation.createTreeNodes(capsuleMap);
-                final Set<String> occupationSet1 = capsuleMap.values().stream()
+                renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
-                        .map(Employee::occupation).collect(Collectors.toSet());
-                renderer = EmployeesByOccupation.createRenderer(occupationSet1);
+                        .map(Employee::occupation).collect(Collectors.toSet()));
                 break;
             case "L2":
                 capsuleMap = EmployeeDirectVectorService.findEmployeesNearCity();
                 rootNode = EmployeesNearCity.createTreeNodes(capsuleMap);
-                final Set<String> cityAndCountrySet1 = capsuleMap.values().stream()
+                renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
-                        .map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
-                renderer = EmployeesNearCity.createRenderer(cityAndCountrySet1);
+                        .map(CITY_COUNTRY_FUN).collect(Collectors.toSet()));
                 break;
             case "L3":
                 final Map<String, Map<String, List<Employee>>> employeeMap3 =
@@ -137,18 +137,16 @@ public class GuiClientLauncher {
             case "R1":
                 capsuleMap = EmployeeIndexedSearchService.findEmployeesFromOccupationalGroup();
                 rootNode = EmployeesByOccupation.createTreeNodes(capsuleMap);
-                final Set<String> occupationSet2 = capsuleMap.values().stream()
+                renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
-                        .map(Employee::occupation).collect(Collectors.toSet());
-                renderer = EmployeesByOccupation.createRenderer(occupationSet2);
+                        .map(Employee::occupation).collect(Collectors.toSet()));
                 break;
             default:
                 capsuleMap = EmployeeIndexedSearchService.findEmployeesNearCity();
                 rootNode = EmployeesNearCity.createTreeNodes(capsuleMap);
-                final Set<String> cityAndCountrySet2 = capsuleMap.values().stream()
+                renderer = createRenderer(capsuleMap.values().stream()
                         .flatMap(Collection::stream).map(Capsule::employee)
-                        .map(CITY_COUNTRY_FUN).collect(Collectors.toSet());
-                renderer = EmployeesNearCity.createRenderer(cityAndCountrySet2);
+                        .map(CITY_COUNTRY_FUN).collect(Collectors.toSet()));
                 break;
         }
         final JTree tree = new JTree(rootNode);
@@ -161,4 +159,38 @@ public class GuiClientLauncher {
         }
         return new JScrollPane(tree);
     }
+
+    /**
+     * Creates a custom renderer to color nodes according to the requested specifications.
+     *
+     * @param valueSet the value set
+     * @return the tree cell renderer
+     */
+    public static DefaultTreeCellRenderer createRenderer(Set<String> valueSet) {
+        return new DefaultTreeCellRenderer() {
+            @Override
+            public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded,
+                                                          boolean leaf, int row, boolean hasFocus) {
+                super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
+
+                if (!sel && value instanceof DefaultMutableTreeNode node) {
+                    int level = node.getLevel();
+                    if (level == 1) {
+                        setBackground(Color.YELLOW);
+                    } else if (level == 2) {
+                        setBackground(Color.CYAN);
+                    } else if (level == 3) {
+                        setBackground(BISQUE);
+                    } else if (level == 4 && valueSet.contains(node.toString())) {
+                        setBackground(Color.GREEN);
+                    } else {
+                        setBackground(Color.WHITE);
+                    }
+                    setOpaque(true);
+                }
+                return this;
+            }
+        };
+    }
+
 }

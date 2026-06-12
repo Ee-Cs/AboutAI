@@ -17,35 +17,6 @@ import static kp.gui.GuiClientConstants.BISQUE;
 public class EmployeesNearCity {
 
     /**
-     * Creates a custom renderer to color nodes according to the requested specifications.
-     */
-    public static DefaultTreeCellRenderer createRenderer(Set<String> cityAndCountrySet) {
-        return new DefaultTreeCellRenderer() {
-            @Override
-            public Component getTreeCellRendererComponent(JTree tree, Object value, boolean sel, boolean expanded,
-                                                          boolean leaf, int row, boolean hasFocus) {
-                super.getTreeCellRendererComponent(tree, value, sel, expanded, leaf, row, hasFocus);
-                if (!sel && value instanceof DefaultMutableTreeNode node) {
-                    int level = node.getLevel();
-                    if (level == 1) {
-                        setBackground(Color.YELLOW);
-                    } else if (level == 2) {
-                        setBackground(Color.CYAN);
-                    } else if (level == 3) {
-                        setBackground(BISQUE);
-                    } else if (level == 4 && cityAndCountrySet.contains(node.toString())) {
-                        setBackground(Color.GREEN);
-                    } else {
-                        setBackground(Color.WHITE);
-                    }
-                    setOpaque(true);
-                }
-                return this;
-            }
-        };
-    }
-
-    /**
      * Builds the tree structure under the root node "Cities".
      *
      * @param capsuleMap the capsule map
@@ -53,14 +24,14 @@ public class EmployeesNearCity {
      */
     public static DefaultMutableTreeNode createTreeNodes(Map<String, List<Capsule>> capsuleMap) {
 
-        final DefaultMutableTreeNode root = new DefaultMutableTreeNode("Cities");
+        final DefaultMutableTreeNode rootNode = new DefaultMutableTreeNode("Cities");
         if (capsuleMap == null || capsuleMap.isEmpty()) {
-            return root;
+            return rootNode;
         }
-        final AtomicInteger atomic = new AtomicInteger();
+        final AtomicInteger cityAtomic = new AtomicInteger();
         capsuleMap.forEach((cityAndCountry, capsuleList) -> {
             final DefaultMutableTreeNode cityAndCountryNode = new DefaultMutableTreeNode(
-                    String.format("%d. %s", atomic.incrementAndGet(), cityAndCountry));
+                    String.format("%d. %s", cityAtomic.incrementAndGet(), cityAndCountry));
             final AtomicInteger empAtomic = new AtomicInteger();
             Optional.ofNullable(capsuleList).stream().flatMap(Collection::stream).forEach(capsule -> {
                 final DefaultMutableTreeNode capsuleNode = new DefaultMutableTreeNode(
@@ -73,8 +44,8 @@ public class EmployeesNearCity {
                 capsuleNode.add(employeeNode);
                 cityAndCountryNode.add(capsuleNode);
             });
-            root.add(cityAndCountryNode);
+            rootNode.add(cityAndCountryNode);
         });
-        return root;
+        return rootNode;
     }
 }

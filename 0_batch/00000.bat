@@ -11,8 +11,8 @@ pause
 chcp 65001 > nul 2>&1
 
 ::set MAIN_CLASS=kp.gui.GuiClientLauncher
-set MAIN_CLASS=kp.clients.redis.services.EmployeeIndexedSearchService
-::set MAIN_CLASS=kp.clients.redis.services.Aaa
+::set MAIN_CLASS=kp.clients.redis.services.EmployeeIndexedSearchService
+set MAIN_CLASS=kp.clients.redis.services.Aaa
 
 %JAVA_HOME%\bin\java --enable-native-access=ALL-UNNAMED -cp %JAR_FILE% %MAIN_CLASS%
 pause
