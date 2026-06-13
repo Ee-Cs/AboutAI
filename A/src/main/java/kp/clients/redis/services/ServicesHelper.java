@@ -2,6 +2,7 @@ package kp.clients.redis.services;
 
 import ai.djl.huggingface.translator.TextEmbeddingTranslatorFactory;
 import ai.djl.repository.zoo.Criteria;
+import ai.djl.repository.zoo.ZooModel;
 import ai.djl.training.util.ProgressBar;
 import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
@@ -16,7 +17,7 @@ import static kp.clients.redis.services.ServicesConstants.CITY_COUNTRY_FUN;
 import static kp.clients.redis.services.ServicesConstants.FULL_NAME_FUN;
 
 /**
- * The helper class for the services.
+ * The helper tool for the services.
  */
 public class ServicesHelper {
     private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -26,14 +27,16 @@ public class ServicesHelper {
      *
      * @return the search criteria
      */
-    static Criteria<String, float[]> createSearchCriteria() {
-        return Criteria.builder()
+    static ZooModel<String, float[]> loadZooModel() throws Exception {
+
+        final Criteria<String, float[]> criteria = Criteria.builder()
                 .setTypes(String.class, float[].class)
                 .optModelUrls("djl://ai.djl.huggingface.pytorch/sentence-transformers/all-MiniLM-L6-v2")
                 .optEngine("PyTorch")
                 .optTranslatorFactory(new TextEmbeddingTranslatorFactory())
                 .optProgress(new ProgressBar())
                 .build();
+        return criteria.loadModel();
     }
 
     /**

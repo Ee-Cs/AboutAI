@@ -7,14 +7,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 /**
- *
+ * The tools.
  */
 public class Tools {
     /**
      * Helper method to fetch environment variables or return a default value.
      */
     public static String getEnvOrDefault(String key, String defaultValue) {
-        return Optional.ofNullable(System.getenv(key))
+        return Optional.ofNullable(key).map(System::getenv)
                 .filter(Predicate.not(String::isBlank)).orElse(defaultValue);
     }
 

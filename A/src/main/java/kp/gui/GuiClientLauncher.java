@@ -58,7 +58,7 @@ public class GuiClientLauncher {
     }
 
     /**
-     * Creates tabbed pane.
+     * Creates the tabbed pane.
      *
      * @param keyList thr key list
      * @return the tabbed pane
@@ -75,7 +75,7 @@ public class GuiClientLauncher {
     }
 
     /**
-     * Creates query button.
+     * Creates the query button.
      *
      * @param key the key
      * @param box the box container
@@ -102,7 +102,7 @@ public class GuiClientLauncher {
     }
 
     /**
-     * Creates scroll pane.
+     * Creates the scroll pane.
      *
      * @param selector the selector
      * @return the scroll pane
@@ -111,8 +111,7 @@ public class GuiClientLauncher {
 
         final DefaultMutableTreeNode rootNode;
         final DefaultTreeCellRenderer renderer;
-
-        Map<String, List<Capsule>> capsuleMap = null;
+        final Map<String, List<Capsule>> capsuleMap;
         switch (selector) {
             case "L1":
                 capsuleMap = EmployeeDirectVectorService.findEmployeesFromOccupationalGroup();
@@ -129,9 +128,9 @@ public class GuiClientLauncher {
                         .map(CITY_COUNTRY_FUN).collect(Collectors.toSet()));
                 break;
             case "L3":
-                final Map<String, Map<String, List<Employee>>> employeeMap3 =
+                final Map<String, Map<String, List<Employee>>> aggregatedEmployeeMap =
                         EmployeeDirectVectorService.aggregateEmployeesByGender();
-                rootNode = EmployeesByGender.createTreeNodes(employeeMap3);
+                rootNode = EmployeesByGender.createTreeNodes(aggregatedEmployeeMap);
                 renderer = EmployeesByGender.createRenderer();
                 break;
             case "R1":

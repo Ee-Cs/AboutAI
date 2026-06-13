@@ -3,6 +3,10 @@ package kp.clients.redis.services;
 import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
 import redis.clients.jedis.search.Document;
+import redis.clients.jedis.search.schemafields.SchemaField;
+import redis.clients.jedis.search.schemafields.TagField;
+import redis.clients.jedis.search.schemafields.TextField;
+import redis.clients.jedis.search.schemafields.VectorField;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
@@ -32,6 +36,25 @@ public class ServicesConstants {
     static final List<String> CITY_AND_COUNTRY_LIST = List.of(
             "Oxford, Great Britain", "Bourges, France", "Kassel, Germany",
             "Zaragoza, Spain", "Bologna, Italy");
+    static final SchemaField[] EMPLOYEE_SCHEMA_FIELDS = new SchemaField[]{
+            TextField.of("firstName"),
+            TextField.of("lastName"),
+            TextField.of("occupation"),
+            TagField.of("country"),
+            TagField.of("city"),
+            VectorField.builder()
+                    .fieldName(OCCUPATION_EMBEDDING_NAME)
+                    .algorithm(VectorField.VectorAlgorithm.HNSW)
+                    .attributes(Map.of(
+                            "TYPE", "FLOAT32", "DIM", 384, "DISTANCE_METRIC", "L2"))
+                    .build(),
+            VectorField.builder()
+                    .fieldName(LOCATION_EMBEDDING_NAME)
+                    .algorithm(VectorField.VectorAlgorithm.HNSW)
+                    .attributes(Map.of(
+                            "TYPE", "FLOAT32", "DIM", 384, "DISTANCE_METRIC", "L2"))
+                    .build()
+    };
     public static final Function<Employee, String> FULL_NAME_FUN =
             employee -> employee.firstName() + " " + employee.lastName();
     public static final Function<Employee, String> CITY_COUNTRY_FUN =

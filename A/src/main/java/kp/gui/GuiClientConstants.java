@@ -26,7 +26,7 @@ public class GuiClientConstants {
                     "Tip", "",
                     "Button", "<html><font color=#bb0000>Run KNN Query</font>")
             );
-    public static final Dimension QUERY_BUTTON_DIMENSION = new Dimension(150, 22);
+    public static final Dimension QUERY_BUTTON_DIMENSION = new Dimension(140, 22);
     /*
     Java's Color.GREEN is #00FF00 (Lime)
     Color.YELLOW predefined in Swing

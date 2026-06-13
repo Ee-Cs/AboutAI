@@ -2,6 +2,7 @@ package kp.clients.redis.services;
 
 import ai.djl.inference.Predictor;
 import ai.djl.repository.zoo.ZooModel;
+import ai.djl.translate.TranslateException;
 import kp.clients.redis.PoolInitializer;
 import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
@@ -19,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.lang.invoke.MethodHandles;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static kp.clients.redis.services.ServicesConstants.*;
@@ -31,7 +33,6 @@ import static kp.clients.redis.services.ServicesConstants.*;
  */
 public class EmployeeDirectVectorService {
     private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
-
     private static final RedisClient CLIENT = PoolInitializer.createClient();
     private static final JsonMapper JSON_MAPPER = new JsonMapper();
 
@@ -57,47 +58,22 @@ public class EmployeeDirectVectorService {
     public static Map<String, List<Capsule>> findEmployeesFromOccupationalGroup() {
 
         final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
-        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.loadZooModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             addEmployeeOccupations(predictor);
-
-            OCCUPATIONAL_GROUP_LIST.forEach(occupationalGroup -> {
-                float[] embedding;
-                try {
-                    embedding = predictor.predict(occupationalGroup);
-                } catch (Exception e) {
-                    embedding = new float[384];
-                }
-                final List<Capsule> capsuleList =
-                        resolveEmployeesFromVectorSet(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding);
-                capsuleMap.put(occupationalGroup, capsuleList);
-            });
+            for (String occupationalGroup : OCCUPATIONAL_GROUP_LIST) {
+                final float[] embedding = predictor.predict(occupationalGroup);
+                capsuleMap.put(occupationalGroup,
+                        resolveEmployeesFromVectorSet(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding));
+            }
         } catch (Exception e) {
-            logger.error(e.getMessage(), e);
+            logger.error("findEmployeesFromOccupationalGroup(): exception[{}]", e.getMessage());
+            return Map.of();
         }
         ServicesHelper.reportQueryResults(capsuleMap, OCCUPATIONAL_GROUP_LABEL);
         logger.info("findEmployeesFromOccupationalGroup():");
         return capsuleMap;
-    }
-
-    /**
-     * Adds employee occupation vectors into a Redis vector set.
-     *
-     * @param predictor the DJL predictor for generating text embeddings
-     */
-    private static void addEmployeeOccupations(Predictor<String, float[]> predictor) {
-
-        ServicesHelper.createEmployeesDataset().forEach(employee -> {
-            float[] embedding;
-            try {
-                embedding = predictor.predict(employee.occupation());
-            } catch (Exception e) {
-                embedding = new float[384];
-            }
-            CLIENT.vadd(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding, FULL_NAME_FUN.apply(employee),
-                    new VAddParams().setAttr(EMPLOYEE_ATTR_FUN.apply(employee)));
-        });
     }
 
     /**
@@ -111,47 +87,22 @@ public class EmployeeDirectVectorService {
     public static Map<String, List<Capsule>> findEmployeesNearCity() {
 
         final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
-        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.loadZooModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             addEmployeeLocations(predictor);
-
-            CITY_AND_COUNTRY_LIST.forEach(cityAndCountry -> {
-                float[] embedding;
-                try {
-                    embedding = predictor.predict(cityAndCountry);
-                } catch (Exception e) {
-                    embedding = new float[384];
-                }
-                final List<Capsule> capsuleList =
-                        resolveEmployeesFromVectorSet(EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding);
-                capsuleMap.put(cityAndCountry, capsuleList);
-            });
+            for (String cityAndCountry : CITY_AND_COUNTRY_LIST) {
+                final float[] embedding = predictor.predict(cityAndCountry);
+                capsuleMap.put(cityAndCountry,
+                        resolveEmployeesFromVectorSet(EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding));
+            }
         } catch (Exception e) {
-            logger.error(e.getMessage(), e);
+            logger.error("findEmployeesNearCity(): exception[{}]", e.getMessage());
+            return Map.of();
         }
         ServicesHelper.reportQueryResults(capsuleMap, CITY_AND_COUNTRY_LABEL);
         logger.info("findEmployeesNearCity():");
         return capsuleMap;
-    }
-
-    /**
-     * Adds employee location vectors into a Redis vector set.
-     *
-     * @param predictor the DJL predictor for generating text embeddings
-     */
-    private static void addEmployeeLocations(Predictor<String, float[]> predictor) {
-
-        ServicesHelper.createEmployeesDataset().forEach(employee -> {
-            float[] embedding;
-            try {
-                embedding = predictor.predict(CITY_COUNTRY_FUN.apply(employee));
-            } catch (Exception e) {
-                embedding = new float[384];
-            }
-            CLIENT.vadd(EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding, FULL_NAME_FUN.apply(employee),
-                    new VAddParams().setAttr(EMPLOYEE_ATTR_FUN.apply(employee)));
-        });
     }
 
     /**
@@ -161,33 +112,22 @@ public class EmployeeDirectVectorService {
      */
     public static Map<String, Map<String, List<Employee>>> aggregateEmployeesByGender() {
 
-        final Set<String> countrySet = ServicesHelper.createEmployeesDataset().stream()
-                .map(Employee::country).collect(Collectors.toSet());
-        // initialise map
-        final Map<String, Map<String, List<Employee>>> aggregatedEmployeeMap = Stream.of(MALE_LABEL, FEMALE_LABEL)
-                .collect(
-                        Collectors.toMap(
-                                gender -> gender,
-                                _ -> countrySet.stream().collect(
-                                        Collectors.toMap(country -> country,
-                                                _ -> new ArrayList<>(),
-                                                (employees, _) -> employees,
-                                                TreeMap::new))
-                        ));
-        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
+        final Map<String, Map<String, List<Employee>>> aggregatedEmployeeMap = initializeAggregatedEmployeeMap();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.loadZooModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             final float[] maleAnchorVector = predictor.predict("male first name");
             final float[] femaleAnchorVector = predictor.predict("female first name");
             for (Employee employee : ServicesHelper.createEmployeesDataset()) {
-                float[] nameEmbedding = predictor.predict(employee.firstName());
-                double maleScore = calculateDotProduct(nameEmbedding, maleAnchorVector);
-                double femaleScore = calculateDotProduct(nameEmbedding, femaleAnchorVector);
+                final float[] nameEmbedding = predictor.predict(employee.firstName());
+                final double maleScore = calculateDotProduct(nameEmbedding, maleAnchorVector);
+                final double femaleScore = calculateDotProduct(nameEmbedding, femaleAnchorVector);
                 aggregatedEmployeeMap.get(maleScore > femaleScore ? MALE_LABEL : FEMALE_LABEL)
                         .get(employee.country()).add(employee);
             }
         } catch (Exception e) {
-            logger.error(e.getMessage(), e);
+            logger.error("aggregateEmployeesByGender(): exception[{}]", e.getMessage());
+            return Map.of();
         }
         aggregatedEmployeeMap.forEach((gender, countryMap) -> {
             logger.info("gender[{}], countries:", gender);
@@ -199,6 +139,58 @@ public class EmployeeDirectVectorService {
     }
 
     /**
+     * Adds employee occupation vectors into a Redis vector set.
+     *
+     * @param predictor the DJL predictor for generating text embeddings
+     * @throws TranslateException the exception
+     */
+    private static void addEmployeeOccupations(Predictor<String, float[]> predictor) throws TranslateException {
+
+        for (Employee employee : ServicesHelper.createEmployeesDataset()) {
+            float[] embedding = predictor.predict(employee.occupation());
+            CLIENT.vadd(EMPLOYEES_OCCUPATION_VECTOR_SET_KEY, embedding, FULL_NAME_FUN.apply(employee),
+                    new VAddParams().setAttr(EMPLOYEE_ATTR_FUN.apply(employee)));
+        }
+    }
+
+    /**
+     * Adds employee location vectors into a Redis vector set.
+     *
+     * @param predictor the DJL predictor for generating text embeddings
+     * @throws TranslateException the exception
+     */
+    private static void addEmployeeLocations(Predictor<String, float[]> predictor) throws TranslateException {
+
+        for (Employee employee : ServicesHelper.createEmployeesDataset()) {
+            float[] embedding = predictor.predict(CITY_COUNTRY_FUN.apply(employee));
+            CLIENT.vadd(EMPLOYEES_LOCATION_VECTOR_SET_KEY, embedding, FULL_NAME_FUN.apply(employee),
+                    new VAddParams().setAttr(EMPLOYEE_ATTR_FUN.apply(employee)));
+        }
+    }
+
+    /**
+     * Initialize the aggregated employee map.
+     *
+     * @return the aggregated employee map
+     */
+    private static Map<String, Map<String, List<Employee>>> initializeAggregatedEmployeeMap() {
+
+        final Set<String> countrySet = ServicesHelper.createEmployeesDataset().stream()
+                .map(Employee::country).collect(Collectors.toSet());
+        return Stream.of(MALE_LABEL, FEMALE_LABEL)
+                .collect(
+                        Collectors.toMap(
+                                gender -> gender,
+                                _ -> countrySet.stream().collect(
+                                        Collectors.toMap(country -> country,
+                                                _ -> new ArrayList<>(),
+                                                (employees, _) -> employees,
+                                                TreeMap::new))
+                        )
+                );
+    }
+
+    /**
      * Calculates similarity (dot product).
      *
      * @param vectorA the A vector
@@ -206,12 +198,7 @@ public class EmployeeDirectVectorService {
      * @return the dot product
      */
     private static double calculateDotProduct(float[] vectorA, float[] vectorB) {
-
-        double dot = 0.0;
-        for (int i = 0; i < vectorA.length; i++) {
-            dot += vectorA[i] * vectorB[i];
-        }
-        return dot;
+        return IntStream.range(0, vectorA.length).mapToDouble(i -> vectorA[i] * vectorB[i]).sum();
     }
 
     /**

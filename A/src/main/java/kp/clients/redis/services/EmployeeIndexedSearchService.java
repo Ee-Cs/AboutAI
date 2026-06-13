@@ -2,6 +2,7 @@ package kp.clients.redis.services;
 
 import ai.djl.inference.Predictor;
 import ai.djl.repository.zoo.ZooModel;
+import ai.djl.translate.TranslateException;
 import kp.clients.redis.PoolInitializer;
 import kp.clients.redis.models.Capsule;
 import kp.clients.redis.models.Employee;
@@ -14,10 +15,6 @@ import redis.clients.jedis.search.FTCreateParams;
 import redis.clients.jedis.search.IndexDataType;
 import redis.clients.jedis.search.Query;
 import redis.clients.jedis.search.SearchResult;
-import redis.clients.jedis.search.schemafields.SchemaField;
-import redis.clients.jedis.search.schemafields.TagField;
-import redis.clients.jedis.search.schemafields.TextField;
-import redis.clients.jedis.search.schemafields.VectorField;
 
 import java.lang.invoke.MethodHandles;
 import java.util.LinkedHashMap;
@@ -29,7 +26,6 @@ import static kp.clients.redis.services.ServicesConstants.*;
 
 /**
  * Employee service demonstrating KNN queries with vector distance scores.
- * Search One relies on a managed global index registry schema.
  */
 public class EmployeeIndexedSearchService {
     private static final Logger logger = LoggerFactory.getLogger(MethodHandles.lookup().lookupClass());
@@ -44,18 +40,19 @@ public class EmployeeIndexedSearchService {
 
         recreateVectorSearchIndex();
         final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
-        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.loadZooModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             populateEmployees(predictor, Employee::occupation, OCCUPATION_EMBEDDING_NAME);
-            OCCUPATIONAL_GROUP_LIST.forEach(occupationGroup -> {
+            for (String occupationGroup : OCCUPATIONAL_GROUP_LIST) {
                 final Query query = createNearestNeighborQuery(predictor, occupationGroup, OCCUPATION_EMBEDDING_NAME);
                 final SearchResult searchResult = CLIENT.ftSearch(EMPLOYEES_INDEX, query);
                 capsuleMap.put(occupationGroup, searchResult.getDocuments().stream()
                         .map(DOCUMENT_TO_CAPSULE).toList());
-            });
+            }
         } catch (Exception e) {
-            logger.error(e.getMessage(), e);
+            logger.error("findEmployeesFromOccupationalGroup(): exception[{}]", e.getMessage());
+            return Map.of();
         }
         ServicesHelper.reportQueryResults(capsuleMap, OCCUPATIONAL_GROUP_LABEL);
         logger.info("findEmployeesFromOccupationalGroup():");
@@ -71,18 +68,19 @@ public class EmployeeIndexedSearchService {
 
         recreateVectorSearchIndex();
         final Map<String, List<Capsule>> capsuleMap = new LinkedHashMap<>();
-        try (ZooModel<String, float[]> zooModel = ServicesHelper.createSearchCriteria().loadModel();
+        try (ZooModel<String, float[]> zooModel = ServicesHelper.loadZooModel();
              Predictor<String, float[]> predictor = zooModel.newPredictor()) {
 
             populateEmployees(predictor, ServicesConstants.CITY_COUNTRY_FUN, LOCATION_EMBEDDING_NAME);
-            CITY_AND_COUNTRY_LIST.forEach(cityAndCountry -> {
+            for (String cityAndCountry : CITY_AND_COUNTRY_LIST) {
                 final Query query = createNearestNeighborQuery(predictor, cityAndCountry, LOCATION_EMBEDDING_NAME);
                 final SearchResult searchResult = CLIENT.ftSearch(EMPLOYEES_INDEX, query);
                 capsuleMap.put(cityAndCountry, searchResult.getDocuments().stream()
                         .map(DOCUMENT_TO_CAPSULE).toList());
-            });
+            }
         } catch (Exception e) {
-            logger.error(e.getMessage(), e);
+            logger.error("findEmployeesNearCity(): exception[{}]", e.getMessage());
+            return Map.of();
         }
         ServicesHelper.reportQueryResults(capsuleMap, CITY_AND_COUNTRY_LABEL);
         logger.info("findEmployeesNearCity():");
@@ -99,29 +97,8 @@ public class EmployeeIndexedSearchService {
         } catch (JedisDataException e) {
             // An exception is safely caught if the index doesn't already exist
         }
-        final SchemaField[] schema = {
-                TextField.of("firstName"),
-                TextField.of("lastName"),
-                TextField.of("occupation"),
-                TagField.of("country"),
-                TagField.of("city"),
-                VectorField.builder()
-                        .fieldName(OCCUPATION_EMBEDDING_NAME)
-                        .algorithm(VectorField.VectorAlgorithm.HNSW)
-                        .attributes(Map.of(
-                                "TYPE", "FLOAT32", "DIM", 384, "DISTANCE_METRIC", "L2"))
-                        .build(),
-                VectorField.builder()
-                        .fieldName(LOCATION_EMBEDDING_NAME)
-                        .algorithm(VectorField.VectorAlgorithm.HNSW)
-                        .attributes(Map.of(
-                                "TYPE", "FLOAT32", "DIM", 384, "DISTANCE_METRIC", "L2"))
-                        .build()
-        };
         CLIENT.ftCreate(EMPLOYEES_INDEX,
-                FTCreateParams.createParams().addPrefix(KEY_PREFIX).on(IndexDataType.HASH),
-                schema
-        );
+                FTCreateParams.createParams().addPrefix(KEY_PREFIX).on(IndexDataType.HASH), EMPLOYEE_SCHEMA_FIELDS);
     }
 
     /**
@@ -130,46 +107,36 @@ public class EmployeeIndexedSearchService {
      * @param predictor     the predictor
      * @param inputFunction the input function
      * @param embeddingName the embedding name
+     * @throws TranslateException the exception
      */
     private static void populateEmployees(Predictor<String, float[]> predictor,
                                           Function<Employee, String> inputFunction,
-                                          String embeddingName) {
+                                          String embeddingName) throws TranslateException {
 
-        ServicesHelper.createEmployeesDataset().forEach(employee -> {
+        for (Employee employee : ServicesHelper.createEmployeesDataset()) {
             final String key = KEY_PREFIX + ServicesConstants.FULL_NAME_FUN.apply(employee);
-            byte[] embedding;
-            try {
-                embedding = Tools.floatsToByteString(predictor.predict(
-                        inputFunction.apply(employee)));
-            } catch (Exception e) {
-                embedding = new byte[384 * Float.BYTES];
-            }
             CLIENT.hset(key, EMPLOYEE_HASH_FUN.apply(employee));
             // Store raw binary vector embedding field
-            CLIENT.hset(key.getBytes(), embeddingName.getBytes(), embedding);
-        });
+            CLIENT.hset(key.getBytes(), embeddingName.getBytes(),
+                    Tools.floatsToByteString(predictor.predict(inputFunction.apply(employee))));
+        }
     }
 
     /**
      * Creates the nearest neighbor query.
      *
-     * @param predictor       the predictor
-     * @param input the predictor input
+     * @param predictor the predictor
+     * @param input     the predictor input
      * @return the query
+     * @throws TranslateException the exception
      */
     private static Query createNearestNeighborQuery(
-            Predictor<String, float[]> predictor, String input, String embeddingName) {
+            Predictor<String, float[]> predictor, String input, String embeddingName) throws TranslateException {
 
         final String queryString = String.format("*=>[KNN $K @%s $BLOB AS vectorDistance]", embeddingName);
-        byte[] embedding;
-        try {
-            embedding = Tools.floatsToByteString(predictor.predict(input));
-        } catch (Exception e) {
-            embedding = new byte[384 * Float.BYTES];
-        }
         return new Query(queryString)
                 .addParam("K", NUMBER_OF_NEAREST_NEIGHBORS)
-                .addParam("BLOB", embedding)
+                .addParam("BLOB", Tools.floatsToByteString(predictor.predict(input)))
                 .setSortBy("vectorDistance", true)
                 .dialect(2);
     }
